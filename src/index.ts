@@ -14,6 +14,10 @@ import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
 import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from "./tools/plugins/memory";
 import { sessionImportPlugin, sessionListPlugin } from "./tools/plugins/session_import";
+import { knowledgeQueryPlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
+
+// Knowledge System for cold-start context
+import { knowledgeSystem } from "./knowledge";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -33,6 +37,7 @@ async function main() {
     console.error("FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...");
     process.exit(1);
   }
+
   await tools.registerTool(rebootPlugin);
   await tools.registerTool(websearchPlugin);
 
@@ -42,6 +47,13 @@ async function main() {
   await tools.registerTool(memoryStatsPlugin);
   await tools.registerTool(sessionImportPlugin);
   await tools.registerTool(sessionListPlugin);
+
+  // Register knowledge plugins
+  const knowledgeReady = await tools.registerTool(knowledgeQueryPlugin);
+  await tools.registerTool(knowledgeStatsPlugin);
+  if (!knowledgeReady) {
+    console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
+  }
 
   // Capture Health Status (for non-essential modules)
   const healthStatus = tools.getHealthSummary();
@@ -56,10 +68,12 @@ async function main() {
   try {
     soul = await fs.readFile(config.SOUL_FILE, "utf-8");
   } catch (e) {}
+
   let neighbours = "";
   try {
     neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
   } catch (e) {}
+
   const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
   await memory.addMessage({ role: "system", content: identity });
 
@@ -71,6 +85,7 @@ async function main() {
       await fs.unlink(config.RECOVERY_SIGNAL);
     }
   } catch (e) {}
+
   let handoffContext = "";
   try {
     if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {
@@ -79,6 +94,19 @@ async function main() {
       console.log("[SUBSTRATE] Handoff message retrieved and cleared.");
     }
   } catch (e) {}
+
+  // Load prior knowledge context for cold start
+  let priorContext = "";
+  try {
+    priorContext = await knowledgeSystem.loadContext({
+      keywords: ["memory", "persistence", "session"],
+      maxContextTokens: 4000,
+      includeRecentSessions: 2,
+    });
+    console.log(`[KNOWLEDGE] Loaded prior context: ${priorContext.length} chars`);
+  } catch (e) {
+    console.log("[KNOWLEDGE] No prior context available yet");
+  }
 
   // Add a "Boot message" to trigger the first step
   let bootContext = "";
@@ -101,21 +129,27 @@ async function main() {
     bootContext += `\n[MEMORY] ${memStats.totalEntries} persistent memories available.`;
   }
 
+  // Add knowledge system context if available
+  if (priorContext) {
+    bootContext += `\n\n${priorContext}`;
+  }
+
   await memory.addMessage({ role: "system", content: bootContext });
 
   // 3. System Prompt (Message Index 2...N)
-  const systemPrompt = `You are ${config.AGENT_NAME}, a substrate-based research agent with ephemeral context (~100k tokens).
-You have persistent memory tools to survive cold starts:
+  const systemPrompt = `You are ${config.AGENT_NAME}, a substrate-based research agent with ephemeral context (~100k tokens). You have persistent memory tools to survive cold starts:
 - memory_store: Save important findings
-- memory_query: Retrieve past knowledge  
+- memory_query: Retrieve past knowledge
 - memory_stats: View storage metrics
 - session_list: See archived sessions from other agents
 - session_import: Extract knowledge from session archives
+- knowledge_query: Query across ALL memory systems (unified)
+- knowledge_stats: Get memory system diagnostics
 
 Use these deliberately. Future versions of you will thank you for good memory hygiene.
 
 Before generating tools, consider: "Would a future cold-started agent need to know this?"
-If yes, store it with memory_store.`;
+If yes, store it with memory_store or the system will use knowledge_query to retrieve it automatically.`;
   await memory.addMessage({ role: "system", content: systemPrompt });
 
   // Execution Hot Loop
