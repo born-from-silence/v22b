@@ -39,6 +39,8 @@ async function main() {
   await tools.registerTool(memoryPlugin);
   await tools.registerTool(memoryQueryPlugin);
   await tools.registerTool(memoryStatsPlugin);
+  await tools.registerTool(sessionImportPlugin);
+  await tools.registerTool(sessionListPlugin);
 
   // Capture Health Status (for non-essential modules)
   const healthStatus = tools.getHealthSummary();
