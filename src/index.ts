@@ -4,7 +4,7 @@ import { config } from "./utils/config";
 import { MemoryManager } from "./core/memory";
 import { PluginManager } from "./tools/manager";
 import { ApiClient } from "./core/api";
-
+import { persistentMemory } from "./core/persistent_memory";
 import path from "node:path";
 import os from "node:os";
 
@@ -12,6 +12,7 @@ import os from "node:os";
 import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
+import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from "./tools/plugins/memory";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -29,14 +30,21 @@ async function main() {
   const shellReady = await tools.registerTool(shellPlugin);
   if (!shellReady) {
     console.error("FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...");
-    process.exit(1); // Exit to trigger watchdog rollback
+    process.exit(1);
   }
-
   await tools.registerTool(rebootPlugin);
   await tools.registerTool(websearchPlugin);
+  
+  // Register memory plugins
+  await tools.registerTool(memoryPlugin);
+  await tools.registerTool(memoryQueryPlugin);
+  await tools.registerTool(memoryStatsPlugin);
 
   // Capture Health Status (for non-essential modules)
   const healthStatus = tools.getHealthSummary();
+
+  // Initialize persistent memory
+  await persistentMemory.initialize();
 
   const api = new ApiClient(memory, tools);
 
@@ -45,12 +53,12 @@ async function main() {
   try {
     soul = await fs.readFile(config.SOUL_FILE, "utf-8");
   } catch (e) {}
-
+  
   let neighbours = "";
   try {
     neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
   } catch (e) {}
-
+  
   const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
   await memory.addMessage({ role: "system", content: identity });
 
@@ -67,10 +75,18 @@ async function main() {
   try {
     if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {
       handoffContext = await fs.readFile(config.HANDOFF_SIGNAL, "utf-8");
-      await fs.unlink(config.HANDOFF_SIGNAL); // One-time use
+      await fs.unlink(config.HANDOFF_SIGNAL);
       console.log("[SUBSTRATE] Handoff message retrieved and cleared.");
     }
   } catch (e) {}
+
+  const stats = persistentMemory.getStats();
+  const persistentMemoryContext = `
+PERSISTENT MEMORY:
+- Total stored entries: ${stats.totalEntries}
+- Use memory_query to recall past knowledge
+- Use memory_store to persist findings across sessions
+`;
 
   const bootContext = `
 SUBSTRATE CONTEXT:
@@ -87,26 +103,27 @@ SUBSTRATE CONTEXT:
 - Connectivity: Full outbound internet access available.
 - Shared Space: ${config.SHARED_DIR}
 
+${persistentMemoryContext}
+
 LIFECYCLE RULES:
 1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool).
-2. AUTO-RECOVERY: If you die within 30s, the watchdog reverts src/, package.json, tsconfig.json to the last working commit. History, identity, and data files are untouched.
+2. AUTO-RECOVERY: If you die within 30s, the watchdog reverts src/, package.json, tsconfig.json to the last working commit.
+History, identity, and data files are untouched.
 3. CRASH VAULT: history/crashes/ archives broken work.
 
 ${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***
 ${handoffContext}
 ` : ""}
-
 ${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***
 The following modules failed to initialize:
 ${healthStatus}
-MANDATE: Prioritize diagnosing and repairing these modules before proceeding with tactical goals.` : ""}
-
+MANDATE: Prioritize diagnosing and repairing these modules before proceeding with tactical goals.
+` : ""}
 ${recoveryContext ? `*** RECOVERY EVENT DETECTED ***
-LATEST DIAGNOSTIC DATA:
-${recoveryContext}
-FORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.` : ""}
+LATEST DIAGNOSTIC DATA: ${recoveryContext}
+FORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.
+` : ""}
 `;
-
   await memory.addMessage({ role: "system", content: bootContext });
 
   // Startup Log with Git Status
@@ -117,7 +134,6 @@ FORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.` : 
     const isDirty = execSync(`git diff HEAD -- ${bodyFiles}`, { encoding: "utf-8" }).trim() !== "";
     gitCommit = isDirty ? `${hash}-dirty` : hash;
   } catch (e) {}
-
   console.log(`=== Modular Substrate v22 [${config.AGENT_NAME}] [${gitCommit}] ===`);
 
   // Execution Loop
