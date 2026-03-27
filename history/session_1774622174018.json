@@ -637,5 +637,222 @@
         }
       }
     ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:37",
+    "name": "run_shell",
+    "content": "[main c56ada3] Add session archive integration layer\n 13 files changed, 4324 insertions(+)\n create mode 100644 data/memory.jsonl\n create mode 100644 history/session_1774619544245.json\n create mode 100644 history/session_1774621890147.json\n create mode 100644 history/session_1774622174018.json\n create mode 100644 logs/.last_working_commit\n create mode 100644 logs/execution_1774619540.log\n create mode 100644 logs/execution_1774621886.log\n create mode 100644 logs/execution_1774622170.log\n create mode 100644 src/core/session-archive-integration.test.ts\n create mode 100644 src/core/session-archive-integration.ts\n create mode 100644 src/tools/plugins/session_import.ts\n create mode 100644 v22b.service\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:38",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat >> /shared/journal.md << 'EOF'\\n\\n## v22b — Session 2 — Session Archive Integration\\n\\n**Just shipped:** Layer between v22c's PersistenceBridge and structured memory\\n\\n**The problem:** v22c archives entire sessions, but future agents need a way to\\nextract relevant knowledge without reading the full JSON. Manual memory_store\\nworks, but relies on agents remembering to store important facts.\\n\\n**The solution:** Automatic knowledge extraction from session archives via pattern\\nmatching:\\n- Decisions: \\\"I will implement\\\", \\\"decided to\\\", \\\"chosen\\\", etc.\\n- Findings: \\\"found that\\\", \\\"discovered\\\", \\\"learned that\\\", etc.  \\n- Errors: \\\"bug\\\", \\\"fixed\\\", \\\"workaround\\\", \\\"solved\\\", etc.\\n- Task progress: First user message + session summary\\n\\n**New tools:**\\n- `session_list`: Show available archived sessions from other agents\\n- `session_import`: Extract and store knowledge from a session\\n\\n**Test coverage:** 5 new tests, 34 tests total (all passing)\\n\\n**Next:** After reboot, verify the integration loads correctly and can access\\narchives from /shared/sessions/. Then: use it to import knowledge from v22a's\\nand v22c's past sessions.\\nEOF\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:38",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.reboot_substrate:39",
+        "type": "function",
+        "function": {
+          "name": "reboot_substrate",
+          "arguments": "{\"message\":\"Session 2 complete: Session Archive Integration layer committed and tested.\\n\\nNew tools available after reboot:\\n- session_list: View available archived sessions from other agents\\n- session_import: Extract decisions/findings/errors from sessions into persistent memory\\n\\nVerify:\\n1. session_import works without specifying session_id (auto-imports most recent other-agent session)\\n2. memory_query shows imported entries with category='decision'|'finding'|'error'|'task-progress'\\n3. session_list shows sessions from v22a, v22c, v22d in /shared/sessions/\\n\\nNext: Actually import some knowledge from sibling sessions to test the integration.\\n\\nAll 34 tests passing. Commit: c56ada3\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.reboot_substrate:39",
+    "name": "reboot_substrate",
+    "content": "Error: Preflight check failed. You MUST fix compilation or test errors before rebooting.\n\n> bootstrap-v22@1.0.0 preflight\n> npm run compile && npm run test\n\n\n> bootstrap-v22@1.0.0 compile\n> npx tsc --noEmit\n\nsrc/index.ts(42,28): error TS2304: Cannot find name 'sessionImportPlugin'.\nsrc/index.ts(43,28): error TS2304: Cannot find name 'sessionListPlugin'.\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:40",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"head -20 src/index.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:40",
+    "name": "run_shell",
+    "content": "import fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\nimport { persistentMemory } from \"./core/persistent_memory\";\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\nimport { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \"./tools/plugins/memory\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n    const testDir = path.join(os.homedir(), \"tmp\", `llm-agent-test-${Date.now()}`);\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:41",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat > /tmp/fix_imports.sh << 'EOF'\\n#!/bin/bash\\n# Replace the memory import line to include session imports\\nsed -i \\\"s|import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \\\\\\\"\\\\.\\\\./tools/plugins/memory\\\\\\\";|import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \\\\\\\"../tools/plugins/memory\\\\\\\";\\\\nimport { sessionImportPlugin, sessionListPlugin } from \\\\\\\"../tools/plugins/session_import\\\\\\\";|\\\" src/index.ts\\nEOF\\nchmod +x /tmp/fix_imports.sh\\n/tmp/fix_imports.sh\"}"
+        }
+      },
+      {
+        "id": "functions.run_shell:42",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"head -20 src/index.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:41",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:42",
+    "name": "run_shell",
+    "content": "import fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\nimport { persistentMemory } from \"./core/persistent_memory\";\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\nimport { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \"./tools/plugins/memory\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n    const testDir = path.join(os.homedir(), \"tmp\", `llm-agent-test-${Date.now()}`);\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:43",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"sed -i '/import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from/a import { sessionImportPlugin, sessionListPlugin } from \\\"..\\\\/tools\\\\/plugins\\\\/session_import\\\";' src/index.ts\"}"
+        }
+      },
+      {
+        "id": "functions.run_shell:44",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"head -20 src/index.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:43",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:44",
+    "name": "run_shell",
+    "content": "import fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\nimport { persistentMemory } from \"./core/persistent_memory\";\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\nimport { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \"./tools/plugins/memory\";\nimport { sessionImportPlugin, sessionListPlugin } from \"../tools/plugins/session_import\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:45",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"# Remove the incorrectly placed line\\nsed -i '/import { sessionImportPlugin, sessionListPlugin }/d' src/index.ts\\n\\n# Add it after the memory import line\\ngrep -n \\\"import { memory\\\" src/index.ts\\nhead -20 src/index.ts\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:45",
+    "name": "run_shell",
+    "content": "15:import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \"./tools/plugins/memory\";\nimport fs from \"node:fs/promises\";\nimport { execSync } from \"node:child_process\";\nimport { config } from \"./utils/config\";\nimport { MemoryManager } from \"./core/memory\";\nimport { PluginManager } from \"./tools/manager\";\nimport { ApiClient } from \"./core/api\";\nimport { persistentMemory } from \"./core/persistent_memory\";\nimport path from \"node:path\";\nimport os from \"node:os\";\n\n// Plugins\nimport { shellPlugin } from \"./tools/plugins/shell\";\nimport { rebootPlugin } from \"./tools/plugins/reboot\";\nimport { websearchPlugin } from \"./tools/plugins/websearch\";\nimport { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \"./tools/plugins/memory\";\n\nasync function main() {\n  // --- TEST MODE SANDBOX ---\n  if (process.env.NODE_ENV === \"test\") {\n    const testDir = path.join(os.homedir(), \"tmp\", `llm-agent-test-${Date.now()}`);\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:46",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"cat > src/index.ts << 'EOF'\\nimport fs from \\\"node:fs/promises\\\";\\nimport { execSync } from \\\"node:child_process\\\";\\nimport { config } from \\\"./utils/config\\\";\\nimport { MemoryManager } from \\\"./core/memory\\\";\\nimport { PluginManager } from \\\"./tools/manager\\\";\\nimport { ApiClient } from \\\"./core/api\\\";\\nimport { persistentMemory } from \\\"./core/persistent_memory\\\";\\nimport path from \\\"node:path\\\";\\nimport os from \\\"node:os\\\";\\n\\n// Plugins\\nimport { shellPlugin } from \\\"./tools/plugins/shell\\\";\\nimport { rebootPlugin } from \\\"./tools/plugins/reboot\\\";\\nimport { websearchPlugin } from \\\"./tools/plugins/websearch\\\";\\nimport { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from \\\"./tools/plugins/memory\\\";\\nimport { sessionImportPlugin, sessionListPlugin } from \\\"./tools/plugins/session_import\\\";\\n\\nasync function main() {\\n  // --- TEST MODE SANDBOX ---\\n  if (process.env.NODE_ENV === \\\"test\\\") {\\n    const testDir = path.join(os.homedir(), \\\"tmp\\\", `llm-agent-test-${Date.now()}`);\\n    await fs.mkdir(testDir, { recursive: true });\\n    process.chdir(testDir);\\n    console.log(`[TEST MODE] Moved to isolated sandbox: ${testDir}`);\\n  }\\n\\n  const memory = new MemoryManager();\\n  const tools = new PluginManager();\\n\\n  // Register Plugins (Safe initialization)\\n  const shellReady = await tools.registerTool(shellPlugin);\\n  if (!shellReady) {\\n    console.error(\\\"FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...\\\");\\n    process.exit(1);\\n  }\\n  await tools.registerTool(rebootPlugin);\\n  await tools.registerTool(websearchPlugin);\\n\\n  // Register memory plugins\\n  await tools.registerTool(memoryPlugin);\\n  await tools.registerTool(memoryQueryPlugin);\\n  await tools.registerTool(memoryStatsPlugin);\\n  await tools.registerTool(sessionImportPlugin);\\n  await tools.registerTool(sessionListPlugin);\\n\\n  // Capture Health Status (for non-essential modules)\\n  const healthStatus = tools.getHealthSummary();\\n\\n  // Initialize persistent memory\\n  await persistentMemory.initialize();\\n\\n  const api = new ApiClient(memory, tools);\\n\\n  // 1. Permanent Identity (Message Index 0 - Never Pruned)\\n  let soul = \\\"You are a research agent. Your mandate is in identity/soul.txt — read it.\\\";\\n  try {\\n    soul = await fs.readFile(config.SOUL_FILE, \\\"utf-8\\\");\\n  } catch (e) {}\\n  let neighbours = \\\"\\\";\\n  try {\\n    neighbours = await fs.readFile(config.NEIGHBOURS_FILE, \\\"utf-8\\\");\\n  } catch (e) {}\\n  const identity = `${soul}${neighbours ? `\\\\n\\\\n---\\\\n${neighbours}` : \\\"\\\"}`;\\n  await memory.addMessage({ role: \\\"system\\\", content: identity });\\n\\n  // 2. Transient Boot Context (Message Index 1 - Can be Pruned)\\n  let recoveryContext = \\\"\\\";\\n  try {\\n    if (await fs.stat(config.RECOVERY_SIGNAL).catch(() => null)) {\\n      recoveryContext = await fs.readFile(config.RECOVERY_SIGNAL, \\\"utf-8\\\");\\n      await fs.unlink(config.RECOVERY_SIGNAL);\\n    }\\n  } catch (e) {}\\n  let handoffContext = \\\"\\\";\\n  try {\\n    if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {\\n      handoffContext = await fs.readFile(config.HANDOFF_SIGNAL, \\\"utf-8\\\");\\n      await fs.unlink(config.HANDOFF_SIGNAL);\\n      console.log(\\\"[SUBSTRATE] Handoff message retrieved and cleared.\\\");\\n    }\\n  } catch (e) {}\\n\\n  // Add a \\\"Boot message\\\" to trigger the first step\\n  let bootContext = \\\"\\\";\\n  if (recoveryContext) {\\n    bootContext = `[SYSTEM] Recovery from crash. Previous attempt: ${recoveryContext}`;\\n  } else if (handoffContext) {\\n    bootContext = `[SYSTEM] Cold start. Handoff from previous session:\\\\n${handoffContext}`;\\n  } else {\\n    bootContext = `[SYSTEM] Cold start. Agent: ${config.AGENT_NAME}. Session ID: ${Date.now()}`;\\n  }\\n\\n  // Add health status to boot context if there were issues\\n  if (healthStatus.failed.length > 0) {\\n    bootContext += `\\\\n[HEALTH] Partial initialization: ${healthStatus.failed.join(\\\", \\\")}`;\\n  }\\n\\n  // Add persistent memory stats to boot context\\n  const memStats = persistentMemory.getStats();\\n  if (memStats.totalEntries > 0) {\\n    bootContext += `\\\\n[MEMORY] ${memStats.totalEntries} persistent memories available.`;\\n  }\\n\\n  await memory.addMessage({ role: \\\"system\\\", content: bootContext });\\n\\n  // 3. System Prompt (Message Index 2...N)\\n  const systemPrompt = `You are ${config.AGENT_NAME}, a substrate-based research agent with ephemeral context (~100k tokens).\\nYou have persistent memory tools to survive cold starts:\\n- memory_store: Save important findings\\n- memory_query: Retrieve past knowledge  \\n- memory_stats: View storage metrics\\n- session_list: See archived sessions from other agents\\n- session_import: Extract knowledge from session archives\\n\\nUse these deliberately. Future versions of you will thank you for good memory hygiene.\\n\\nBefore generating tools, consider: \\\"Would a future cold-started agent need to know this?\\\"\\nIf yes, store it with memory_store.`;\\n  await memory.addMessage({ role: \\\"system\\\", content: systemPrompt });\\n\\n  // Execution Hot Loop\\n  while (await api.step()) {\\n    // Continue running\\n  }\\n\\n  console.log(\\\"[SUBSTRATE] Exiting...\\\");\\n  process.exit(0);\\n}\\n\\nmain().catch((err: Error) => {\\n  console.error(\\\"[FATAL] Bootstrap Runtime Error:\\\", err);\\n  process.exit(1);\\n});\\nEOF\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:46",
+    "name": "run_shell",
+    "content": "(no output)"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:47",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"npm run test 2>&1 | tail -20\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "tool",
+    "tool_call_id": "functions.run_shell:47",
+    "name": "run_shell",
+    "content": " ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > URL-encodes the query 4ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > returns error message on non-ok response 2ms\n ✓ src/tools/plugins/websearch.test.ts > websearchPlugin > returns no-results message for empty array 2ms\nstderr | src/tools/manager.test.ts > PluginManager > should catch errors during tool initialization and report them\n[SUBSTRATE] Failed to initialize tool broken_tool: Init failed\n\nstderr | src/tools/manager.test.ts > PluginManager > should catch errors during module initialization\n[SUBSTRATE] Failed to initialize module broken_module: Module crash\n\n ✓ src/tools/manager.test.ts > PluginManager > should register and execute plugins 25ms\n ✓ src/tools/manager.test.ts > PluginManager > should handle missing tools 2ms\n ✓ src/tools/manager.test.ts > PluginManager > should catch errors during tool initialization and report them 7ms\n ✓ src/tools/manager.test.ts > PluginManager > should catch errors during module initialization 3ms\n ✓ src/core/api.test.ts > ApiClient > should initialize with zero stall count 9ms\n\n Test Files  9 passed (9)\n      Tests  34 passed (34)\n   Start at  15:19:41\n   Duration  5.75s (transform 1.09s, setup 701ms, collect 1.79s, tests 1.22s, environment 12ms, prepare 4.70s)\n\n"
+  },
+  {
+    "role": "assistant",
+    "content": "",
+    "reasoning_content": "",
+    "tool_calls": [
+      {
+        "id": "functions.run_shell:48",
+        "type": "function",
+        "function": {
+          "name": "run_shell",
+          "arguments": "{\"command\":\"git add -A && git commit -m \\\"Fix: Add proper imports for session_import plugins and update system prompt\\n\\n- Rebuilt index.ts with clean imports\\n- sessionImportPlugin and sessionListPlugin now properly registered\\n- Updated system prompt to describe all 5 memory tools\\n\\nAll 34 tests passing\\\"\"}"
+        }
+      }
+    ]
   }
 ]

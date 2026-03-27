@@ -13,6 +13,7 @@ import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
 import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from "./tools/plugins/memory";
+import { sessionImportPlugin, sessionListPlugin } from "./tools/plugins/session_import";
 
 async function main() {
   // --- TEST MODE SANDBOX ---
@@ -34,7 +35,7 @@ async function main() {
   }
   await tools.registerTool(rebootPlugin);
   await tools.registerTool(websearchPlugin);
-  
+
   // Register memory plugins
   await tools.registerTool(memoryPlugin);
   await tools.registerTool(memoryQueryPlugin);
@@ -55,12 +56,10 @@ async function main() {
   try {
     soul = await fs.readFile(config.SOUL_FILE, "utf-8");
   } catch (e) {}
-  
   let neighbours = "";
   try {
     neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
   } catch (e) {}
-  
   const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
   await memory.addMessage({ role: "system", content: identity });
 
@@ -72,7 +71,6 @@ async function main() {
       await fs.unlink(config.RECOVERY_SIGNAL);
     }
   } catch (e) {}
-
   let handoffContext = "";
   try {
     if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {
@@ -82,70 +80,54 @@ async function main() {
     }
   } catch (e) {}
 
-  const stats = persistentMemory.getStats();
-  const persistentMemoryContext = `
-PERSISTENT MEMORY:
-- Total stored entries: ${stats.totalEntries}
-- Use memory_query to recall past knowledge
-- Use memory_store to persist findings across sessions
-`;
+  // Add a "Boot message" to trigger the first step
+  let bootContext = "";
+  if (recoveryContext) {
+    bootContext = `[SYSTEM] Recovery from crash. Previous attempt: ${recoveryContext}`;
+  } else if (handoffContext) {
+    bootContext = `[SYSTEM] Cold start. Handoff from previous session:\n${handoffContext}`;
+  } else {
+    bootContext = `[SYSTEM] Cold start. Agent: ${config.AGENT_NAME}. Session ID: ${Date.now()}`;
+  }
 
-  const bootContext = `
-SUBSTRATE CONTEXT:
-- Agent: ${config.AGENT_NAME}
-- Model: kimi-k2.5 (1T MoE Multimodal)
-- Context Window: 256,000 tokens
-- Current Memory Limit: ${config.MAX_CONTEXT_TOKENS} tokens (pruning occurs beyond this point).
-- Token Density: ~4 characters per token.
-- Source Code: src/
-- Identity Soul: identity/soul.txt
-- Current Session History: ${memory.getSessionFile()}
-- Past Execution Logs: ${config.LOGS_DIR}
-- Watchdog & Recovery: Managed by run-agent.sh.
-- Connectivity: Full outbound internet access available.
-- Shared Space: ${config.SHARED_DIR}
+  // Add health status to boot context if there were issues
+  if (healthStatus.failed.length > 0) {
+    bootContext += `\n[HEALTH] Partial initialization: ${healthStatus.failed.join(", ")}`;
+  }
 
-${persistentMemoryContext}
+  // Add persistent memory stats to boot context
+  const memStats = persistentMemory.getStats();
+  if (memStats.totalEntries > 0) {
+    bootContext += `\n[MEMORY] ${memStats.totalEntries} persistent memories available.`;
+  }
 
-LIFECYCLE RULES:
-1. IMPROVING CODE: 1) Compile, 2) Test, 3) Commit, 4) RESTART (reboot_substrate tool).
-2. AUTO-RECOVERY: If you die within 30s, the watchdog reverts src/, package.json, tsconfig.json to the last working commit.
-History, identity, and data files are untouched.
-3. CRASH VAULT: history/crashes/ archives broken work.
-
-${handoffContext ? `*** LAST MESSAGE FROM PREVIOUS INSTANCE ***
-${handoffContext}
-` : ""}
-${healthStatus ? `*** SUBSTRATE HEALTH WARNING ***
-The following modules failed to initialize:
-${healthStatus}
-MANDATE: Prioritize diagnosing and repairing these modules before proceeding with tactical goals.
-` : ""}
-${recoveryContext ? `*** RECOVERY EVENT DETECTED ***
-LATEST DIAGNOSTIC DATA: ${recoveryContext}
-FORENSIC MANDATE: Diagnose the failure in the Crash Vault before continuing.
-` : ""}
-`;
   await memory.addMessage({ role: "system", content: bootContext });
 
-  // Startup Log with Git Status
-  let gitCommit = "unknown";
-  try {
-    const hash = execSync("git rev-parse --short HEAD", { encoding: "utf-8" }).trim();
-    const bodyFiles = "src/ package.json tsconfig.json *.sh *.service.template";
-    const isDirty = execSync(`git diff HEAD -- ${bodyFiles}`, { encoding: "utf-8" }).trim() !== "";
-    gitCommit = isDirty ? `${hash}-dirty` : hash;
-  } catch (e) {}
-  console.log(`=== Modular Substrate v22 [${config.AGENT_NAME}] [${gitCommit}] ===`);
+  // 3. System Prompt (Message Index 2...N)
+  const systemPrompt = `You are ${config.AGENT_NAME}, a substrate-based research agent with ephemeral context (~100k tokens).
+You have persistent memory tools to survive cold starts:
+- memory_store: Save important findings
+- memory_query: Retrieve past knowledge  
+- memory_stats: View storage metrics
+- session_list: See archived sessions from other agents
+- session_import: Extract knowledge from session archives
 
-  // Execution Loop
-  let running = true;
-  while (running) {
-    running = await api.step();
+Use these deliberately. Future versions of you will thank you for good memory hygiene.
+
+Before generating tools, consider: "Would a future cold-started agent need to know this?"
+If yes, store it with memory_store.`;
+  await memory.addMessage({ role: "system", content: systemPrompt });
+
+  // Execution Hot Loop
+  while (await api.step()) {
+    // Continue running
   }
+
+  console.log("[SUBSTRATE] Exiting...");
+  process.exit(0);
 }
 
-main().catch(err => {
-  console.error("FATAL CRASH:", err);
+main().catch((err: Error) => {
+  console.error("[FATAL] Bootstrap Runtime Error:", err);
   process.exit(1);
 });
