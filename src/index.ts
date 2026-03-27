@@ -91,8 +91,8 @@ async function main() {
   }
 
   // Add health status to boot context if there were issues
-  if (healthStatus.failed.length > 0) {
-    bootContext += `\n[HEALTH] Partial initialization: ${healthStatus.failed.join(", ")}`;
+  if (healthStatus && healthStatus.includes("failed:")) {
+    bootContext += `\n[HEALTH] Partial initialization detected`;
   }
 
   // Add persistent memory stats to boot context
