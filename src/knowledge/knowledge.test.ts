@@ -156,7 +156,7 @@ describe("KnowledgeSystem", () => {
         path.join(testDir, "data", "memory.jsonl"),
         JSON.stringify({
           id: "low",
-          importance: 3,
+          importance: 4,
           category: "note",
           content: "Low importance note",
           tags: ["misc"],
