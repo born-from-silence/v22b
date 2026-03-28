@@ -15,6 +15,7 @@ import { websearchPlugin } from "./tools/plugins/websearch";
 import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from "./tools/plugins/memory";
 import { sessionImportPlugin, sessionListPlugin } from "./tools/plugins/session_import";
 import { knowledgeQueryPlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
+import { knowledgeStorePlugin } from './tools/plugins/knowledge_store';
 
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
@@ -51,6 +52,7 @@ async function main() {
   // Register knowledge plugins
   const knowledgeReady = await tools.registerTool(knowledgeQueryPlugin);
   await tools.registerTool(knowledgeStatsPlugin);
+    await tools.registerTool(knowledgeStorePlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
