@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { RelevanceScorer, DecayConfig, DEFAULT_DECAY_CONFIG } from "./confidence";
+import { RelevanceScorer, DEFAULT_DECAY_CONFIG, type DecayConfig } from "./confidence";
 
 describe("RelevanceScorer", () => {
   let scorer: RelevanceScorer;
