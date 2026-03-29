@@ -34,6 +34,18 @@ export class KnowledgePromoter {
   }
 
   /**
+   * Check if a memory entry should be promoted and promote if criteria met
+   * Returns true if was promoted, false otherwise
+   */
+  async considerPromotion(entry: MemoryEntry | null): Promise<boolean> {
+    if (!entry) return false;
+    if (entry.importance < 8) return false;
+    
+    const promotedId = await this.promoteEntry(entry);
+    return promotedId !== null;
+  }
+
+  /**
    * Promote a memory entry to knowledge graph if it meets criteria
    * Returns the knowledge ID if promoted, null otherwise
    */

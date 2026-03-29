@@ -1,17 +1,27 @@
-import { z } from "zod";
+import type { ToolPlugin } from "../manager";
 import { autoDiscovery } from "../../core/auto_discovery";
-import type { Tool } from "../registry";
 
-const AutoDiscoverSchema = z.object({
-  action: z.enum(["discover", "status"]).describe("Action to perform: discover new sessions or check status"),
-});
-
-export const autoDiscoveryPlugin: Tool<typeof AutoDiscoverSchema> = {
-  name: "auto_discover",
-  description: "Automatically discover and extract knowledge from session archives. Scans /shared/sessions/ for unprocessed archives from other agents and extracts structured knowledge.",
-  schema: AutoDiscoverSchema,
-  async execute({ action }) {
-    if (action === "status") {
+export const autoDiscoveryPlugin: ToolPlugin = {
+  definition: {
+    type: "function",
+    function: {
+      name: "auto_discover",
+      description: "Automatically discover and extract knowledge from session archives. Scans /shared/sessions/ for unprocessed archives from other agents and extracts structured knowledge.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["discover", "status"],
+            description: "Action to perform: discover new sessions or check status",
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  async execute(args: { action: "discover" | "status" }) {
+    if (args.action === "status") {
       const summary = await autoDiscovery.getDiscoverySummary();
       return summary;
     }
