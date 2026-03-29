@@ -19,7 +19,7 @@ import { knowledgeStorePlugin } from './tools/plugins/knowledge_store';
 import { knowledgeUpdatePlugin } from './tools/plugins/knowledge_update';
 import { knowledgeDeletePlugin } from './tools/plugins/knowledge_delete';
 import { knowledgeCleanupPlugin } from './tools/plugins/knowledge_cleanup';
-import knowledgeLinkPlugin from './tools/plugins/knowledge_link';
+import { knowledgeLinkPlugin } from './tools/plugins/knowledge_link';
 
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";

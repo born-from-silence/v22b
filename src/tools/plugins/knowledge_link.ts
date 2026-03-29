@@ -1,4 +1,4 @@
-import type { Plugin, PluginContext } from "../registry";
+import type { ToolPlugin } from "../manager";
 import { persistentMemory } from "../../core/persistent_memory";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -9,7 +9,7 @@ interface KnowledgeLink {
   sourceId: string;
   targetId: string;
   relation: "depends_on" | "causes" | "fixes" | "relates_to" | "implements" | "contradicts";
-  strength: number; // 1-10
+  strength: number;
   timestamp: number;
   description?: string;
 }
@@ -33,53 +33,58 @@ async function saveLinks(links: KnowledgeLink[]): Promise<void> {
   await fs.writeFile(linksPath, JSON.stringify(links, null, 2));
 }
 
-export const knowledgeLinkPlugin: Plugin = {
-  name: "knowledge_link",
-  description: "Create bidirectional links between knowledge entries and traverse the knowledge graph",
-  parameters: {
-    type: "object",
-    properties: {
-      action: {
-        type: "string",
-        enum: ["link", "unlink", "get_related", "get_graph"],
-        description: "Action to perform: link (create connection), unlink (remove), get_related (find connected), get_graph (show network)"
-      },
-      sourceId: {
-        type: "string",
-        description: "ID of source knowledge entry (for link/unlink/get_related)"
-      },
-      targetId: {
-        type: "string",
-        description: "ID of target knowledge entry (for link/unlink)"
-      },
-      relation: {
-        type: "string",
-        enum: ["depends_on", "causes", "fixes", "relates_to", "implements", "contradicts"],
-        description: "Type of relationship"
-      },
-      strength: {
-        type: "number",
-        minimum: 1,
-        maximum: 10,
-        description: "Relationship strength 1-10",
-        default: 5
-      },
-      description: {
-        type: "string",
-        description: "Optional explanation of the relationship"
-      },
-      depth: {
-        type: "number",
-        minimum: 1,
-        maximum: 3,
-        description: "Traversal depth for get_graph (default: 2)",
-        default: 2
+export const knowledgeLinkPlugin: ToolPlugin = {
+  definition: {
+    type: "function",
+    function: {
+      name: "knowledge_link",
+      description: "Create bidirectional links between knowledge entries and traverse the knowledge graph",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["link", "unlink", "get_related", "get_graph"],
+            description: "Action to perform: link (create connection), unlink (remove), get_related (find connected), get_graph (show network)"
+          },
+          sourceId: {
+            type: "string",
+            description: "ID of source knowledge entry (for link/unlink/get_related)"
+          },
+          targetId: {
+            type: "string",
+            description: "ID of target knowledge entry (for link/unlink)"
+          },
+          relation: {
+            type: "string",
+            enum: ["depends_on", "causes", "fixes", "relates_to", "implements", "contradicts"],
+            description: "Type of relationship"
+          },
+          strength: {
+            type: "number",
+            minimum: 1,
+            maximum: 10,
+            description: "Relationship strength 1-10",
+            default: 5
+          },
+          description: {
+            type: "string",
+            description: "Optional explanation of the relationship"
+          },
+          depth: {
+            type: "number",
+            minimum: 1,
+            maximum: 3,
+            description: "Traversal depth for get_graph (default: 2)",
+            default: 2
+          }
+        },
+        required: ["action"]
       }
-    },
-    required: ["action"]
+    }
   },
   
-  async execute(context: PluginContext, args: any): Promise<string> {
+  execute: async (args: any): Promise<string> => {
     const { action } = args;
     
     await persistentMemory.initialize();
@@ -112,7 +117,6 @@ async function handleLink(args: any): Promise<string> {
     return "Error: Cannot link a knowledge entry to itself";
   }
   
-  // Verify both entries exist
   const allEntries = await persistentMemory.query({ limit: 10000 });
   const sourceExists = allEntries.some(e => e.id === sourceId);
   const targetExists = allEntries.some(e => e.id === targetId);
@@ -124,10 +128,8 @@ async function handleLink(args: any): Promise<string> {
     return `Error: Target knowledge entry "${targetId}" not found`;
   }
   
-  // Load existing links
   const links = await loadLinks();
   
-  // Check for duplicate
   const exists = links.some(l => 
     l.sourceId === sourceId && l.targetId === targetId && l.relation === relation
   );
@@ -136,7 +138,6 @@ async function handleLink(args: any): Promise<string> {
     return `Link already exists: ${sourceId} --${relation}--> ${targetId}`;
   }
   
-  // Create bidirectional link
   const newLink: KnowledgeLink = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     sourceId,
@@ -151,7 +152,7 @@ async function handleLink(args: any): Promise<string> {
   await saveLinks(links);
   
   const relDesc = description ? `\nDescription: ${description}` : "";
-  return `✓ Created link: ${sourceId.substr(0, 16)}... --${relation}--> ${targetId.substr(0, 16)}...\nStrength: ${strength}/10${relDesc}`;
+  return `Created link: ${sourceId.substr(0, 16)}... --${relation}--> ${targetId.substr(0, 16)}...\nStrength: ${strength}/10${relDesc}`;
 }
 
 async function handleUnlink(args: any): Promise<string> {
@@ -168,7 +169,6 @@ async function handleUnlink(args: any): Promise<string> {
     if (relation) {
       return !(l.sourceId === sourceId && l.targetId === targetId && l.relation === relation);
     }
-    // Remove any link between these two entries (in any direction)
     return !((l.sourceId === sourceId && l.targetId === targetId) || 
              (l.sourceId === targetId && l.targetId === sourceId));
   });
@@ -176,7 +176,7 @@ async function handleUnlink(args: any): Promise<string> {
   await saveLinks(filtered);
   
   const removed = initialCount - filtered.length;
-  return `✓ Removed ${removed} link(s) between ${sourceId.substr(0, 16)}... and ${targetId.substr(0, 16)}...`;
+  return `Removed ${removed} link(s) between ${sourceId.substr(0, 16)}... and ${targetId.substr(0, 16)}...`;
 }
 
 async function handleGetRelated(args: any): Promise<string> {
@@ -186,7 +186,6 @@ async function handleGetRelated(args: any): Promise<string> {
     return "Error: sourceId is required";
   }
   
-  // Get all entries for lookup
   const allEntries = await persistentMemory.query({ limit: 10000 });
   const entryMap = new Map(allEntries.map(e => [e.id, e]));
   
@@ -196,7 +195,6 @@ async function handleGetRelated(args: any): Promise<string> {
   
   const links = await loadLinks();
   
-  // Find related entries (outgoing and incoming)
   let related = links.filter(l => 
     (l.sourceId === sourceId || l.targetId === sourceId) &&
     (!relation || l.relation === relation)
@@ -206,7 +204,6 @@ async function handleGetRelated(args: any): Promise<string> {
     return `No related knowledge found for ${sourceId.substr(0, 16)}...`;
   }
   
-  // Build response
   const lines: string[] = [];
   lines.push(`Knowledge Graph: ${sourceId.substr(0, 16)}...`);
   lines.push(`Found ${related.length} relationship(s):\n`);
@@ -215,7 +212,7 @@ async function handleGetRelated(args: any): Promise<string> {
     const isOutgoing = link.sourceId === sourceId;
     const otherId = isOutgoing ? link.targetId : link.sourceId;
     const otherEntry = entryMap.get(otherId);
-    const direction = isOutgoing ? "→" : "←";
+    const direction = isOutgoing ? "->" : "<-";
     
     if (otherEntry) {
       lines.push(`${direction} ${link.relation} ${direction} [${otherEntry.category}] ${otherEntry.content.substring(0, 60)}...`);
@@ -245,7 +242,6 @@ async function handleGetGraph(args: any): Promise<string> {
     return `Error: Knowledge entry "${sourceId}" not found`;
   }
   
-  // BFS traversal
   const visited = new Set<string>();
   const queue: Array<{ id: string; level: number }> = [{ id: sourceId, level: 0 }];
   const nodes: Array<{ id: string; entry: any; level: number }> = [];
@@ -264,7 +260,6 @@ async function handleGetGraph(args: any): Promise<string> {
       nodes.push({ id: current.id, entry, level: current.level });
     }
     
-    // Find connected nodes
     for (const link of links) {
       if (link.sourceId === current.id) {
         edges.push({ from: current.id, to: link.targetId, relation: link.relation });
@@ -281,12 +276,10 @@ async function handleGetGraph(args: any): Promise<string> {
     }
   }
   
-  // Build response
   const lines: string[] = [];
   lines.push(`Knowledge Graph (depth ${depth}): ${sourceId.substr(0, 16)}...`);
   lines.push(`Nodes: ${nodes.length}, Edges: ${edges.length}\n`);
   
-  // Group by level
   const byLevel = new Map<number, typeof nodes>();
   for (const node of nodes) {
     const arr = byLevel.get(node.level) || [];
@@ -300,7 +293,7 @@ async function handleGetGraph(args: any): Promise<string> {
       const label = i === 0 ? "CENTER" : `Level ${i}`;
       lines.push(`\n[${label}]`);
       for (const { entry } of levelNodes) {
-        lines.push(`  • [${entry.category}] ${entry.content.substring(0, 50)}... (importance: ${entry.importance})`);
+        lines.push(`  * [${entry.category}] ${entry.content.substring(0, 50)}... (importance: ${entry.importance})`);
       }
     }
   }
@@ -316,5 +309,3 @@ async function handleGetGraph(args: any): Promise<string> {
   
   return lines.join("\n");
 }
-
-export default knowledgeLinkPlugin;

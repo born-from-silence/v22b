@@ -1,15 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import knowledgeLinkPlugin from "./knowledge_link";
+import { knowledgeLinkPlugin } from "./knowledge_link";
 import { persistentMemory } from "../../core/persistent_memory";
 
-// Helper to extract ID
-function extractId(response: string): string | null {
-  const match = response.match(/ID:\s*([a-z0-9-]+)/i);
-  return match ? match[1] : null;
-}
-
 async function createTestEntry(category: string, tags: string[], importance: number, content: string): Promise<string> {
-  // Use persistentMemory directly to ensure proper entry creation
   await persistentMemory.initialize();
   const id = await persistentMemory.addEntry({
     category,
@@ -28,12 +21,12 @@ describe("knowledgeLinkPlugin", () => {
   });
 
   it("should be importable", () => {
-    expect(knowledgeLinkPlugin.name).toBe("knowledge_link");
+    expect(knowledgeLinkPlugin.definition.function.name).toBe("knowledge_link");
     expect(knowledgeLinkPlugin.execute).toBeDefined();
   });
 
   it("should require sourceId and targetId for linking", async () => {
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "link",
       relation: "relates_to"
     });
@@ -45,7 +38,7 @@ describe("knowledgeLinkPlugin", () => {
     const id1 = await createTestEntry("test", ["link-test"], 5, "Test entry 1 for linking");
     const id2 = await createTestEntry("test", ["link-test"], 5, "Test entry 2 for linking");
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: id1,
       targetId: id2
@@ -57,7 +50,7 @@ describe("knowledgeLinkPlugin", () => {
     const id1 = await createTestEntry("bug", ["auth", "security"], 8, "Bug discovered in authentication");
     const id2 = await createTestEntry("fix", ["auth", "security"], 9, "Fixed auth bug with validation");
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: id1,
       targetId: id2,
@@ -75,7 +68,7 @@ describe("knowledgeLinkPlugin", () => {
     const bugId = await createTestEntry("bug", ["security", "critical"], 10, "Critical security vulnerability");
     const fixId = await createTestEntry("fix", ["security", "patch"], 10, "Security patch");
     
-    await knowledgeLinkPlugin.execute(mockContext, {
+    await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: bugId,
       targetId: fixId,
@@ -83,7 +76,7 @@ describe("knowledgeLinkPlugin", () => {
       strength: 10
     });
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "get_related",
       sourceId: bugId
     });
@@ -93,7 +86,7 @@ describe("knowledgeLinkPlugin", () => {
   });
 
   it("should return error for non-existent entries", async () => {
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: "non-existent-id",
       targetId: "also-non-existent",
@@ -107,7 +100,7 @@ describe("knowledgeLinkPlugin", () => {
   it("should prevent self-linking", async () => {
     const id = await createTestEntry("test", ["self-test"], 5, "Self-linking test");
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: id,
       targetId: id,
@@ -123,7 +116,7 @@ describe("knowledgeLinkPlugin", () => {
     const idB = await createTestEntry("finding", ["race-condition"], 8, "Race condition found");
     const idC = await createTestEntry("decision", ["mutex"], 9, "Implement mutex");
     
-    await knowledgeLinkPlugin.execute(mockContext, {
+    await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: idA,
       targetId: idB,
@@ -131,7 +124,7 @@ describe("knowledgeLinkPlugin", () => {
       strength: 8
     });
     
-    await knowledgeLinkPlugin.execute(mockContext, {
+    await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: idB,
       targetId: idC,
@@ -139,7 +132,7 @@ describe("knowledgeLinkPlugin", () => {
       strength: 7
     });
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "get_graph",
       sourceId: idA,
       depth: 2
@@ -156,7 +149,7 @@ describe("knowledgeLinkPlugin", () => {
     const id1 = await createTestEntry("test", ["unlink-test"], 5, "Unlink test 1");
     const id2 = await createTestEntry("test", ["unlink-test"], 5, "Unlink test 2");
     
-    await knowledgeLinkPlugin.execute(mockContext, {
+    await knowledgeLinkPlugin.execute({
       action: "link",
       sourceId: id1,
       targetId: id2,
@@ -164,7 +157,7 @@ describe("knowledgeLinkPlugin", () => {
       strength: 5
     });
     
-    const result = await knowledgeLinkPlugin.execute(mockContext, {
+    const result = await knowledgeLinkPlugin.execute({
       action: "unlink",
       sourceId: id1,
       targetId: id2
