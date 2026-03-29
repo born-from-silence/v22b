@@ -22,6 +22,7 @@ import { knowledgeCleanupPlugin } from './tools/plugins/knowledge_cleanup';
 import { knowledgeLinkPlugin } from './tools/plugins/knowledge_link';
 import { knowledgeVisualizePlugin } from './tools/plugins/knowledge_visualize';
 import { linkSuggestionsPlugin } from './tools/plugins/link_suggestions';
+import { applySuggestionsPlugin } from './tools/plugins/apply_suggestions';
 
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
@@ -65,6 +66,7 @@ await tools.registerTool(knowledgeCleanupPlugin);
     await tools.registerTool(knowledgeLinkPlugin);
 await tools.registerTool(knowledgeVisualizePlugin);
 await tools.registerTool(linkSuggestionsPlugin);
+await tools.registerTool(applySuggestionsPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
