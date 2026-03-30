@@ -1,8 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import {
-  BootContextReconstructor,
-  ReconstructedSession,
-} from "./boot_context";
+import { BootContextReconstructor } from "./boot_context";
+import type { ReconstructedSession } from "./boot_context";
 
 // Mock semanticMemoryStore using vi.hoisted
 const mockQuery = vi.hoisted(() => vi.fn());
