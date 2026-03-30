@@ -3,14 +3,19 @@
  * 
  * Exports the knowledge graph to various formats for analysis and visualization.
  * Primary output: DOT format for Graphviz rendering.
+ * Reads from local structured memory (data/memory.jsonl, data/knowledge_links.json)
+ * with fallback to shared semantic memory.
  */
-
 import type { ToolPlugin } from "../manager";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../../utils/config";
 
-// Path constants
+// Path constants - LOCAL structured memory
+const MEMORY_FILE = path.join(config.ROOT_DIR, "data", "memory.jsonl");
+const KNOWLEDGE_LINKS_FILE = path.join(config.ROOT_DIR, "data", "knowledge_links.json");
+
+// Fallback to shared semantic memory
 const KNOWLEDGE_DIR = path.join(config.SHARED_DIR, "memory", "knowledge");
 const INDEX_FILE = path.join(KNOWLEDGE_DIR, "index.json");
 const LINKS_FILE = path.join(KNOWLEDGE_DIR, "links.json");
@@ -52,27 +57,57 @@ async function loadGraphData(): Promise<GraphData> {
   const nodes = new Map<string, KnowledgeEntry>();
   const links: KnowledgeLink[] = [];
 
-  // Load index entries
+  // Try loading from local structured memory first (L2 layer)
+  try {
+    const raw = await fs.readFile(MEMORY_FILE, "utf-8");
+    const lines = raw.split("\n").filter(l => l.trim());
+    for (const line of lines) {
+      try {
+        const entry = JSON.parse(line);
+        nodes.set(entry.id, {
+          id: entry.id,
+          timestamp: entry.timestamp,
+          type: entry.category || "unknown",
+          importance: entry.importance || 5,
+          tags: entry.tags || [],
+          preview: entry.content?.slice(0, 100) || entry.id,
+        });
+      } catch { /* skip malformed lines */ }
+    }
+    
+    // Load links
+    try {
+      const linkRaw = await fs.readFile(KNOWLEDGE_LINKS_FILE, "utf-8");
+      const linkData = JSON.parse(linkRaw);
+      if (Array.isArray(linkData)) {
+        for (const link of linkData) {
+          links.push(link);
+        }
+      }
+    } catch { /* no links file */ }
+    
+    // If we have local data, return it
+    if (nodes.size > 0) {
+      return { nodes, links };
+    }
+  } catch { /* no local data, fall through */ }
+
+  // Fallback to shared semantic memory (L3 layer)
   try {
     const data = await fs.readFile(INDEX_FILE, "utf-8");
     const index = JSON.parse(data);
     for (const entry of index.entries || []) {
       nodes.set(entry.id, entry);
     }
-  } catch {
-    // No index file
-  }
+  } catch { /* no index file */ }
 
-  // Load links
   try {
     const data = await fs.readFile(LINKS_FILE, "utf-8");
     const linkData = JSON.parse(data);
     for (const link of linkData.links || []) {
       links.push(link);
     }
-  } catch {
-    // No links file
-  }
+  } catch { /* no links file */ }
 
   return { nodes, links };
 }
@@ -81,47 +116,67 @@ function escapeDotLabel(text: string): string {
   return text.replace(/"/g, '\\"').replace(/\n/g, "\\n").slice(0, 80);
 }
 
-function generateDotGraph(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLink[]): string {
+function generateDotGraph(
+  nodes: Map<string, KnowledgeEntry>,
+  links: KnowledgeLink[],
+  minImportance: number,
+  category?: string
+): string {
   const lines: string[] = [];
-  
   lines.push("digraph KnowledgeGraph {");
   lines.push("  rankdir=TB;");
   lines.push('  node [shape=box, style="rounded", fontname="Helvetica", fontsize=10];');
   lines.push('  edge [fontname="Helvetica", fontsize=8];');
   lines.push('  labelloc="t";');
-  lines.push('  label="Knowledge Graph - v22";');
+  lines.push('  label="Knowledge Graph";');
   lines.push("");
+
+  // Filter entries
+  const entriesToInclude: KnowledgeEntry[] = [];
+  for (const entry of nodes.values()) {
+    if (entry.importance < minImportance) continue;
+    if (category && entry.type !== category) continue;
+    entriesToInclude.push(entry);
+  }
 
   // Generate nodes by category
   const byType = new Map<string, KnowledgeEntry[]>();
-  for (const entry of nodes.values()) {
-    const type = entry.type || "unknown";
-    if (!byType.has(type)) byType.set(type, []);
-    byType.get(type)!.push(entry);
+  for (const entry of entriesToInclude) {
+    const t = entry.type || "unknown";
+    if (!byType.has(t)) byType.set(t, []);
+    byType.get(t)!.push(entry);
   }
 
   // Subgraphs for each type
   for (const [type, entries] of byType) {
     lines.push(`  subgraph cluster_${type} {`);
     lines.push(`    label="${type.toUpperCase()}";`);
-    lines.push(`    style=filled;`);
-    lines.push(`    color=lightgrey;`);
-    lines.push(`    fontsize=12;`);
-    lines.push(`    fontname="Helvetica-Bold";`);
+    lines.push('    style=filled;');
+    lines.push('    color=lightgrey;');
+    lines.push('    fontsize=12;');
+    lines.push('    fontname="Helvetica-Bold";');
     
     for (const entry of entries) {
       const importance = entry.importance || 5;
       const color = importance >= 9 ? "#ff6b6b" : importance >= 7 ? "#ffd93d" : "#6bcf7f";
-      const label = escapeDotLabel(entry.preview || entry.id);
+      const label = escapeDotLabel(entry.preview || entry.id).slice(0, 50);
       const tooltip = `Tags: ${(entry.tags || []).join(", ")}\\nImportance: ${importance}`;
-      lines.push(`    "${entry.id}" [label="${label}", fillcolor="${color}", tooltip="${tooltip}"];`);
+      lines.push(`      "${entry.id}" [label="${label}", fillcolor="${color}", tooltip="${tooltip}"];`);
     }
+    
     lines.push("  }");
     lines.push("");
   }
 
   // Generate edges
   for (const link of links) {
+    // Only include edges where both nodes exist and pass filters
+    if (!nodes.has(link.sourceId) || !nodes.has(link.targetId)) continue;
+    const source = nodes.get(link.sourceId)!;
+    const target = nodes.get(link.targetId)!;
+    if (source.importance < minImportance || target.importance < minImportance) continue;
+    if (category && source.type !== category && target.type !== category) continue;
+    
     const style = REL_STYLES[link.relation] || { color: "#999", style: "solid" };
     const penWidth = Math.max(1, (link.strength || 5) / 2);
     const tooltip = link.description || `${link.relation} (${link.strength}/10)`;
@@ -132,9 +187,11 @@ function generateDotGraph(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLi
   return lines.join("\n");
 }
 
-function generateSummary(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLink[]): string {
+function generateSummary(
+  nodes: Map<string, KnowledgeEntry>,
+  links: KnowledgeLink[]
+): string {
   const lines: string[] = [];
-  
   lines.push("=== Knowledge Graph Summary ===");
   lines.push("");
   lines.push(`Total nodes: ${nodes.size}`);
@@ -147,7 +204,7 @@ function generateSummary(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLin
     const type = entry.type || "unknown";
     byType.set(type, (byType.get(type) || 0) + 1);
   }
-  
+
   lines.push("Nodes by category:");
   for (const [type, count] of [...byType.entries()].sort((a, b) => b[1] - a[1])) {
     lines.push(`  ${type}: ${count}`);
@@ -159,7 +216,7 @@ function generateSummary(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLin
   for (const link of links) {
     byRelation.set(link.relation, (byRelation.get(link.relation) || 0) + 1);
   }
-  
+
   lines.push("Relationships by type:");
   for (const [rel, count] of [...byRelation.entries()].sort((a, b) => b[1] - a[1])) {
     lines.push(`  ${rel}: ${count}`);
@@ -177,11 +234,10 @@ function generateSummary(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLin
     connectionCounts.set(link.sourceId, (connectionCounts.get(link.sourceId) || 0) + 1);
     connectionCounts.set(link.targetId, (connectionCounts.get(link.targetId) || 0) + 1);
   }
-  
   const topConnected = [...connectionCounts.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
-  
+
   if (topConnected.length > 0) {
     lines.push("Most connected nodes:");
     for (const [id, count] of topConnected) {
@@ -197,6 +253,7 @@ function generateSummary(nodes: Map<string, KnowledgeEntry>, links: KnowledgeLin
     connectedIds.add(link.sourceId);
     connectedIds.add(link.targetId);
   }
+  
   const orphaned = [...nodes.keys()].filter(id => !connectedIds.has(id));
   lines.push("");
   lines.push(`Orphaned nodes (no links): ${orphaned.length}`);
@@ -236,62 +293,42 @@ export const knowledgeVisualizePlugin: ToolPlugin = {
       },
     },
   },
-
-  execute: async (args: any) => {
+  execute: async (args: any): Promise<string> => {
     try {
       const format = args.format || "summary";
       const minImportance = args.min_importance || 1;
       const category = args.category;
-      
+
       // Load graph data
       const { nodes: allNodes, links: allLinks } = await loadGraphData();
-      
-      // Filter nodes
-      const nodes = new Map<string, KnowledgeEntry>();
-      for (const [id, node] of allNodes) {
-        if ((node.importance || 0) >= minImportance) {
-          if (!category || node.type === category) {
-            nodes.set(id, node);
-          }
-        }
-      }
-      
-      // Filter links (both ends must be in filtered nodes)
-      const nodeIds = new Set(nodes.keys());
-      const links = allLinks.filter(l => nodeIds.has(l.sourceId) && nodeIds.has(l.targetId));
 
-      let output: string;
+      let result: string;
       
       switch (format) {
         case "dot":
-          output = generateDotGraph(nodes, links);
+          result = generateDotGraph(allNodes, allLinks, minImportance, category);
           break;
-        case "json":
-          output = JSON.stringify({ 
-            nodes: [...nodes.values()], 
-            links,
-            meta: {
-              total_nodes: nodes.size,
-              total_links: links.length,
-              generated: Date.now(),
-            }
-          }, null, 2);
+        case "json": {
+          const nodeData = [...allNodes.values()];
+          const data = { nodes: nodeData, links: allLinks, meta: { timestamp: Date.now() } };
+          result = JSON.stringify(data, null, 2);
           break;
+        }
         case "summary":
         default:
-          output = generateSummary(nodes, links);
+          result = generateSummary(allNodes, allLinks);
           break;
       }
-      
+
       // Optionally write to file
       if (args.output_path) {
-        await fs.writeFile(args.output_path, output, "utf-8");
-        return `Exported ${nodes.size} nodes and ${links.length} links to ${args.output_path} (${format} format)`;
+        await fs.writeFile(args.output_path, result, "utf-8");
+        return `Exported to ${args.output_path}\n\n${result.slice(0, 500)}...`;
       }
-      
-      return output;
-    } catch (e: any) {
-      return `[ERROR] Failed to visualize knowledge: ${e.message}`;
+
+      return result;
+    } catch (error) {
+      return `Error: ${error instanceof Error ? error.message : String(error)}`;
     }
   },
 };
