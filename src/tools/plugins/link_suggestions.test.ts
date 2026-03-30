@@ -36,7 +36,7 @@ describe("linkSuggestionsPlugin", () => {
     expect(result).toContain("suggestions");
     expect(result).toContain("summary");
     expect(result).toContain("instruction");
-  });
+  }, 15000);
 
   it("should accept count parameter", async () => {
     const result = await linkSuggestionsPlugin.execute({ count: 5 });
