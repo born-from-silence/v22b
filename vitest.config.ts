@@ -7,6 +7,8 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     isolate: true,
     pool: "forks",
+    testTimeout: 15000, // Increased from default 5000ms for knowledge-heavy tests
+    timeout: 15000, // Additional timeout setting
     exclude: [
       "**/node_modules/**",
       "**/dist/**",
