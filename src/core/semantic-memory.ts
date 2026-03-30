@@ -42,6 +42,20 @@ export class SemanticMemoryStore {
   private memoryIndex: Map<string, string[]> = new Map(); // keyword -> chunk IDs
   private sessionChunks: Map<string, Set<string>> = new Map(); // session -> chunk IDs
   private chunkMetadata: Map<string, KnowledgeChunk> = new Map();
+  private initialized = false;
+  private initPromise: Promise<void> | null = null;
+
+  /**
+   * Ensures the store is initialized (idempotent)
+   */
+  async ensureInitialized(): Promise<void> {
+    if (this.initialized) return;
+    if (this.initPromise) return this.initPromise;
+    this.initPromise = this.initialize();
+    await this.initPromise;
+    this.initialized = true;
+  }
+
 
   constructor(type: "knowledge" | "summaries" | "embeddings" = "knowledge") {
     this.knowledgeDir = path.join(this.baseDir, type);
@@ -210,6 +224,7 @@ export class SemanticMemoryStore {
    * Query stored knowledge
    */
   async query(query: KnowledgeQuery): Promise<KnowledgeChunk[]> {
+    await this.ensureInitialized();
     // Collect candidate IDs based on keywords
     let candidates = new Set<string>();
     if (query.keywords.length > 0) {

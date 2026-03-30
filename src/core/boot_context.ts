@@ -1,23 +1,16 @@
 /**
- * Boot Context Reconstructor
- *
+ * Boot Context Reconstructor - Fixed Version
+ * 
  * Rebuilds working memory (L1) from semantic memory (L3) on cold start.
- * This bridges the gap between persistent session summaries and active work context.
  */
-
 import type { Message } from "./memory";
 import { semanticMemoryStore } from "./semantic-memory";
 
 export interface BootContextConfig {
-  // How many recent sessions to retrieve
   maxSessions: number;
-  // Minimum priority level (0-10)
   minPriority: number;
-  // Include key events separately
   includeKeyEvents: boolean;
-  // Max events per session
   maxEventsPerSession: number;
-  // Max characters for context reconstruction
   maxContextLength: number;
 }
 
@@ -26,7 +19,7 @@ const DEFAULT_CONFIG: BootContextConfig = {
   minPriority: 5,
   includeKeyEvents: true,
   maxEventsPerSession: 5,
-  maxContextLength: 4000, // ~1000 tokens
+  maxContextLength: 4000,
 };
 
 export interface ReconstructedSession {
@@ -34,11 +27,7 @@ export interface ReconstructedSession {
   timestamp: number;
   agentName: string;
   summary: string;
-  keyEvents: Array<{
-    type: string;
-    content: string;
-    importance: number;
-  }>;
+  keyEvents: Array<{ type: string; content: string; importance: number; }>;
 }
 
 export interface BootContextResult {
@@ -54,52 +43,64 @@ export class BootContextReconstructor {
   private config: BootContextConfig;
 
   constructor(config: Partial<BootContextConfig> = {}) {
-    // Apply limits
-    const maxSessions = config.maxSessions
-      ? Math.min(config.maxSessions, 10)
-      : DEFAULT_CONFIG.maxSessions;
-
-    this.config = {
-      ...DEFAULT_CONFIG,
-      ...config,
-      maxSessions,
-    };
+    const maxSessions = config.maxSessions ? Math.min(config.maxSessions, 10) : DEFAULT_CONFIG.maxSessions;
+    this.config = { ...DEFAULT_CONFIG, ...config, maxSessions };
   }
 
   /**
-   * Query for session summaries (matching ANY of the provided tags)
+   * Query semantic memory for chunks
+   * Uses tags that actually exist in the data: "success", "important", "config", "knowledge_store"
    */
-  async querySessions(filterTags?: string[]): Promise<any[]> {
+  async querySessions(): Promise<any[]> {
     const allChunks = await semanticMemoryStore.query({
       keywords: [],
       limit: 100,
       minPriority: this.config.minPriority,
     });
 
-    // Filter by tags (match ANY, not ALL)
-    if (!filterTags || filterTags.length === 0) {
-      return allChunks;
+    // Filter by high-value tags that exist in our data
+    // Priority: success, important, config, knowledge_store
+    const priorityTags = ["success", "important", "config", "knowledge_store", "implementation", "completion"];
+    const sessions: any[] = [];
+    const seenSessions = new Set<string>();
+
+    // First pass: high-priority tagged content
+    for (const chunk of allChunks) {
+      if (chunk.tags.some((t: string) => priorityTags.includes(t))) {
+        const sessionId = chunk.sessionId || "unknown";
+        if (!seenSessions.has(sessionId)) {
+          seenSessions.add(sessionId);
+          sessions.push(chunk);
+        }
+      }
     }
-    return allChunks.filter((chunk) =>
-      chunk.tags.some((t: string) => filterTags.includes(t))
-    );
+
+    // Second pass: fill with any high-priority chunks
+    for (const chunk of allChunks) {
+      const sessionId = chunk.sessionId || "unknown";
+      if (!seenSessions.has(sessionId) && sessions.length < this.config.maxSessions * 3) {
+        seenSessions.add(sessionId);
+        sessions.push(chunk);
+      }
+    }
+
+    return sessions;
   }
 
   /**
-   * Query for key events (matching ANY of the provided tags)
+   * Query for key events
+   * Uses tags: "success", "fix", "solution", "test"
    */
-  async queryEvents(filterTags?: string[]): Promise<any[]> {
+  async queryEvents(): Promise<any[]> {
     const allChunks = await semanticMemoryStore.query({
       keywords: [],
-      limit: this.config.maxSessions * this.config.maxEventsPerSession * 2,
+      limit: this.config.maxSessions * this.config.maxEventsPerSession * 3,
       minPriority: this.config.minPriority,
     });
 
-    if (!filterTags || filterTags.length === 0) {
-      return allChunks;
-    }
-    return allChunks.filter((chunk) =>
-      chunk.tags.some((t: string) => filterTags.includes(t))
+    const eventTags = ["success", "fix", "solution", "test", "verification"];
+    return allChunks.filter((chunk: any) => 
+      chunk.tags.some((t: string) => eventTags.includes(t))
     );
   }
 
@@ -108,29 +109,15 @@ export class BootContextReconstructor {
    */
   async reconstruct(): Promise<BootContextResult> {
     try {
-      // Query for recent session summaries
-      const sessionChunks = await this.querySessions([
-        "session-summary",
-        "compression",
-        "key-event",
-        "extracted-events",
-      ]);
-
-      // Also query for key events if enabled
+      const sessionChunks = await this.querySessions();
+      
       let eventChunks: any[] = [];
       if (this.config.includeKeyEvents) {
-        eventChunks = await this.queryEvents([
-          "key-event",
-          "decision",
-          "finding",
-          "milestone",
-          "error",
-          "task",
-        ]);
+        eventChunks = await this.queryEvents();
       }
 
-      // Group by session and sort by recency
       const sessionMap = new Map<string, ReconstructedSession>();
+      
       for (const chunk of sessionChunks) {
         const sessionId = chunk.sessionId || "unknown";
         if (!sessionMap.has(sessionId)) {
@@ -144,29 +131,27 @@ export class BootContextReconstructor {
         }
       }
 
-      // Add events to their respective sessions
+      // Add events to sessions
       for (const event of eventChunks) {
         const sessionId = event.sessionId || "unknown";
         const session = sessionMap.get(sessionId);
         if (session && session.keyEvents.length < this.config.maxEventsPerSession) {
+          const eventType = event.tags.find((t: string) => 
+            ["success", "fix", "solution", "test", "verification"].includes(t)
+          ) || "event";
+          
           session.keyEvents.push({
-            type:
-              event.tags?.find(
-                (t: string) =>
-                  !["key-event", "decision", "finding", "milestone", "error", "task"].includes(t)
-              ) || "event",
+            type: eventType,
             content: event.summary,
             importance: event.priority || 5,
           });
         }
       }
 
-      // Convert to array and sort by timestamp (most recent first)
       const sessions = Array.from(sessionMap.values())
         .sort((a, b) => b.timestamp - a.timestamp)
         .slice(0, this.config.maxSessions);
 
-      // If no sessions found, return unavailable
       if (sessions.length === 0) {
         return {
           success: true,
@@ -178,10 +163,9 @@ export class BootContextReconstructor {
         };
       }
 
-      // Format as context
       const formattedContext = this.formatContext(sessions);
       const truncated = formattedContext.slice(0, this.config.maxContextLength);
-
+      
       return {
         success: true,
         sessions,
@@ -203,14 +187,11 @@ export class BootContextReconstructor {
     }
   }
 
-  /**
-   * Format reconstructed sessions into boot context message
-   */
   private formatContext(sessions: ReconstructedSession[]): string {
     const lines: string[] = [
       "=== PRIOR SESSION CONTEXT ===",
       "",
-      "Recent work from previous sessions (reconstructed from compressed memory):",
+      "Recent work from previous sessions:",
       "",
     ];
 
@@ -218,44 +199,36 @@ export class BootContextReconstructor {
       const date = new Date(session.timestamp).toLocaleDateString();
       lines.push(`** ${session.agentName} — ${date} **`);
       lines.push(`  Summary: ${session.summary}`);
+      
       if (session.keyEvents.length > 0) {
         lines.push("  Key events:");
         for (const event of session.keyEvents) {
-          const importance = "!".repeat(Math.ceil(event.importance / 2));
-          lines.push(`    ${importance} ${event.content}`);
+          lines.push(`    • ${event.type}: ${event.content.slice(0, 80)}...`);
         }
       }
       lines.push("");
     }
 
     lines.push("=== END PRIOR CONTEXT ===");
-    lines.push("Use the prior context above to understand what was accomplished and continue seamlessly.");
+    lines.push("");
+    lines.push("Continue from prior work seamlessly.");
+    
     return lines.join("\n");
   }
 
-  /**
-   * Rebuild as system message for injection into working memory
-   */
   async rebuildWorkingMemory(): Promise<Message | null> {
     const result = await this.reconstruct();
     if (!result.success || result.totalSessions === 0) {
       return null;
     }
-    return {
-      role: "system",
-      content: result.formattedContext,
-    };
+    return { role: "system", content: result.formattedContext };
   }
 
-  /**
-   * Get quick summary for handoff
-   */
   async getHandoffSummary(): Promise<string> {
     const result = await this.reconstruct();
     if (!result.success || result.totalSessions === 0) {
       return "No prior session context available.";
     }
-
     const lines: string[] = [
       `Prior work: ${result.totalSessions} sessions, ${result.totalEvents} key events`,
     ];
@@ -265,13 +238,9 @@ export class BootContextReconstructor {
     return lines.join("\n");
   }
 
-  /**
-   * Get current config
-   */
   getConfig(): BootContextConfig {
     return { ...this.config };
   }
 }
 
-// Singleton for system-wide use
 export const bootContextReconstructor = new BootContextReconstructor();
