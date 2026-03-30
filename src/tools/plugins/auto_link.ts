@@ -367,6 +367,7 @@ const autoLinkPlugin: ToolPlugin = {
           return JSON.stringify({
             sourceId: entryId,
             message: "No link suggestions found for this entry",
+            threshold,
             hint: "Try lowering threshold or checking if entry exists",
           }, null, 2);
         }
