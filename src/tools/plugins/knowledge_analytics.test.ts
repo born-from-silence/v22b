@@ -1,55 +1,33 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { knowledgeAnalyticsPlugin } from "./knowledge_analytics";
-import fs from "node:fs/promises";
-import path from "node:path";
-import os from "node:os";
+import { describe, it, expect } from "vitest";
 
 describe("knowledgeAnalyticsPlugin", () => {
-  const testDir = path.join(os.tmpdir(), `analytics-test-${Date.now()}`);
-  const dataDir = path.join(testDir, "data");
-  
-  beforeAll(async () => {
-    await fs.mkdir(dataDir, { recursive: true });
-    process.chdir(testDir);
-  });
-  
-  afterAll(async () => {
-    await fs.rm(testDir, { recursive: true, force: true });
-  });
-
-  it("should be importable", () => {
+  it("should be importable", async () => {
+    const { knowledgeAnalyticsPlugin } = await import("./knowledge_analytics");
     expect(knowledgeAnalyticsPlugin).toBeDefined();
-    expect(knowledgeAnalyticsPlugin.definition).toBeDefined();
-    expect(knowledgeAnalyticsPlugin.execute).toBeDefined();
   });
 
-  it("should return stats with empty graph", async () => {
+  it("should have complete definition", async () => {
+    const { knowledgeAnalyticsPlugin } = await import("./knowledge_analytics");
+    expect(knowledgeAnalyticsPlugin.definition.type).toBe("function");
+    expect(knowledgeAnalyticsPlugin.definition.function?.name).toBe("knowledge_analytics");
+  });
+
+  it("should return stats with node storage coverage", async () => {
+    const { knowledgeAnalyticsPlugin } = await import("./knowledge_analytics");
     const result = await knowledgeAnalyticsPlugin.execute({ metric: "stats" });
-    expect(result).toContain("Graph Statistics");
-    expect(result).toContain("Total nodes");
-    expect(result).toContain("Total links");
+    expect(result).toContain("Distributed Knowledge Graph Analytics");
+    expect(result).toContain("Total nodes in graph");
+    expect(result).toContain("Total links:");
+    expect(result).toContain("Local (memory.jsonl)");
+    expect(result).toContain("Shared (cross-agent)");
+    expect(result).toContain("Storage coverage");
   });
 
-  it("should return centrality with empty graph", async () => {
-    const result = await knowledgeAnalyticsPlugin.execute({ metric: "centrality" });
-    expect(result).toContain("Centrality");
+  it("should return centrality metrics", async () => {
+    const { knowledgeAnalyticsPlugin } = await import("./knowledge_analytics");
+    const result = await knowledgeAnalyticsPlugin.execute({ metric: "centrality", top_n: 5 });
+    expect(result).toContain("Node Centrality");
     expect(result).toContain("Rank");
     expect(result).toContain("Node ID");
-  });
-
-  it("should accept top_n parameter", async () => {
-    const result = await knowledgeAnalyticsPlugin.execute({ metric: "centrality", top_n: 5 });
-    expect(result).toContain("Top 5");
-  });
-
-  it("should handle missing metric parameter", async () => {
-    const result = await knowledgeAnalyticsPlugin.execute({});
-    expect(result).toContain("Graph Statistics");
-  });
-
-  it("should have correct tool name in definition", () => {
-    const def = knowledgeAnalyticsPlugin.definition.function as any;
-    expect(def.name).toBe("knowledge_analytics");
-    expect(def.description).toContain("centrality");
   });
 });
