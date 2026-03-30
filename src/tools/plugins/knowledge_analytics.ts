@@ -13,7 +13,7 @@ interface KnowledgeLink {
 }
 
 const LINKS_FILE = path.join(config.ROOT_DIR, "data", "knowledge_links.json");
-const MEMORY_FILE = path.join(process.cwd(), "data", "memory.jsonl");
+const MEMORY_FILE = path.join(config.ROOT_DIR, "data", "memory.jsonl");
 const KNOWLEDGE_DIR = path.join(config.SHARED_DIR, "memory", "knowledge");
 
 async function loadLinks(): Promise<KnowledgeLink[]> {
