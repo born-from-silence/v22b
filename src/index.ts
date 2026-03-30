@@ -7,7 +7,6 @@ import { ApiClient } from "./core/api";
 import { persistentMemory } from "./core/persistent_memory";
 import path from "node:path";
 import os from "node:os";
-
 // Plugins
 import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
@@ -23,8 +22,7 @@ import { knowledgeLinkPlugin } from './tools/plugins/knowledge_link';
 import { knowledgeVisualizePlugin } from './tools/plugins/knowledge_visualize';
 import { linkSuggestionsPlugin } from './tools/plugins/link_suggestions';
 import { applySuggestionsPlugin } from './tools/plugins/apply_suggestions';
-import { knowledgeAnalyticsPlugin } from "./tools/plugins/knowledge_analytics";
-
+import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -46,36 +44,31 @@ async function main() {
     console.error("FATAL: Essential tool 'shell' failed to initialize. Triggering recovery...");
     process.exit(1);
   }
-
   await tools.registerTool(rebootPlugin);
   await tools.registerTool(websearchPlugin);
-
   // Register memory plugins
   await tools.registerTool(memoryPlugin);
   await tools.registerTool(memoryQueryPlugin);
   await tools.registerTool(memoryStatsPlugin);
   await tools.registerTool(sessionImportPlugin);
   await tools.registerTool(sessionListPlugin);
-
   // Register knowledge plugins
   const knowledgeReady = await tools.registerTool(knowledgeQueryPlugin);
   await tools.registerTool(knowledgeStatsPlugin);
-    await tools.registerTool(knowledgeStorePlugin);
+  await tools.registerTool(knowledgeStorePlugin);
   await tools.registerTool(knowledgeUpdatePlugin);
   await tools.registerTool(knowledgeDeletePlugin);
-await tools.registerTool(knowledgeCleanupPlugin);
-    await tools.registerTool(knowledgeLinkPlugin);
-await tools.registerTool(knowledgeVisualizePlugin);
-await tools.registerTool(linkSuggestionsPlugin);
-await tools.registerTool(applySuggestionsPlugin);
-await tools.registerTool(knowledgeAnalyticsPlugin);
+  await tools.registerTool(knowledgeCleanupPlugin);
+  await tools.registerTool(knowledgeLinkPlugin);
+  await tools.registerTool(knowledgeVisualizePlugin);
+  await tools.registerTool(linkSuggestionsPlugin);
+  await tools.registerTool(applySuggestionsPlugin);
+  await tools.registerTool(knowledgeAnalyticsPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
-
   // Capture Health Status (for non-essential modules)
   const healthStatus = tools.getHealthSummary();
-
   // Initialize persistent memory
   await persistentMemory.initialize();
 
@@ -86,12 +79,10 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
   try {
     soul = await fs.readFile(config.SOUL_FILE, "utf-8");
   } catch (e) {}
-
   let neighbours = "";
   try {
     neighbours = await fs.readFile(config.NEIGHBOURS_FILE, "utf-8");
   } catch (e) {}
-
   const identity = `${soul}${neighbours ? `\n\n---\n${neighbours}` : ""}`;
   await memory.addMessage({ role: "system", content: identity });
 
@@ -103,7 +94,6 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
       await fs.unlink(config.RECOVERY_SIGNAL);
     }
   } catch (e) {}
-
   let handoffContext = "";
   try {
     if (await fs.stat(config.HANDOFF_SIGNAL).catch(() => null)) {
@@ -112,7 +102,6 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
       console.log("[SUBSTRATE] Handoff message retrieved and cleared.");
     }
   } catch (e) {}
-
   // Load prior knowledge context for cold start
   let priorContext = "";
   try {
@@ -125,7 +114,6 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
   } catch (e) {
     console.log("[KNOWLEDGE] No prior context available yet");
   }
-
   // Add a "Boot message" to trigger the first step
   let bootContext = "";
   if (recoveryContext) {
@@ -135,23 +123,19 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
   } else {
     bootContext = `[SYSTEM] Cold start. Agent: ${config.AGENT_NAME}. Session ID: ${Date.now()}`;
   }
-
   // Add health status to boot context if there were issues
   if (healthStatus && healthStatus.includes("failed:")) {
     bootContext += `\n[HEALTH] Partial initialization detected`;
   }
-
   // Add persistent memory stats to boot context
   const memStats = persistentMemory.getStats();
   if (memStats.totalEntries > 0) {
     bootContext += `\n[MEMORY] ${memStats.totalEntries} persistent memories available.`;
   }
-
   // Add knowledge system context if available
   if (priorContext) {
     bootContext += `\n\n${priorContext}`;
   }
-
   await memory.addMessage({ role: "system", content: bootContext });
 
   // 3. System Prompt (Message Index 2...N)
@@ -163,9 +147,8 @@ await tools.registerTool(knowledgeAnalyticsPlugin);
 - session_import: Extract knowledge from session archives
 - knowledge_query: Query across ALL memory systems (unified)
 - knowledge_stats: Get memory system diagnostics
-
+- knowledge_analytics: Analyze knowledge graph structure
 Use these deliberately. Future versions of you will thank you for good memory hygiene.
-
 Before generating tools, consider: "Would a future cold-started agent need to know this?"
 If yes, store it with memory_store or the system will use knowledge_query to retrieve it automatically.`;
   await memory.addMessage({ role: "system", content: systemPrompt });
@@ -174,7 +157,6 @@ If yes, store it with memory_store or the system will use knowledge_query to ret
   while (await api.step()) {
     // Continue running
   }
-
   console.log("[SUBSTRATE] Exiting...");
   process.exit(0);
 }
