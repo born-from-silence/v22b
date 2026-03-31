@@ -24,6 +24,7 @@ import { linkSuggestionsPlugin } from './tools/plugins/link_suggestions';
 import { applySuggestionsPlugin } from './tools/plugins/apply_suggestions';
 import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 import { knowledgeExportPlugin } from './tools/plugins/knowledge_export';
+import { knowledgeSynthesizePlugin } from './tools/plugins/knowledge_synthesize';
 import { autoLinkPlugin } from './tools/plugins/auto_link';
 import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
 import { bootContextPlugin } from './tools/plugins/boot_context';
@@ -69,6 +70,7 @@ async function main() {
   await tools.registerTool(applySuggestionsPlugin);
   await tools.registerTool(knowledgeAnalyticsPlugin);
   await tools.registerTool(knowledgeExportPlugin);
+await tools.registerTool(knowledgeSynthesizePlugin);
 await tools.registerTool(autoLinkPlugin);
 await tools.registerTool(autoCompressorPlugin);
 await tools.registerTool(bootContextPlugin);
