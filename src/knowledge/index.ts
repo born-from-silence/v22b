@@ -6,6 +6,8 @@
  * - L2: Episodic memory (persistence-bridge, /shared/sessions/)
  * - L3: Semantic memory (semantic-memory, /shared/memory/)
  * - L4: Structured knowledge (persistent_memory, data/memory.jsonl)
+ * - L5: Synthesis (knowledge_synthesize - aggregated narratives)
+ * - L6: Embeddings (semantic_search - similarity-based retrieval)
  *
  * Handles context compression and relevance ranking.
  * Ported from v22d's implementation.
