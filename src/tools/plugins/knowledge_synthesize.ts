@@ -135,7 +135,7 @@ class KnowledgeSynthesizer {
 
   async gatherStructured(cutoff: number, minImportance: number) {
     // Read structured memory directly since PersistentMemory doesn't have getAll
-    const MEMORY_FILE = path.join(config.HISTORY_DIR, "memory", "entries.jsonl");
+    const MEMORY_FILE = path.join(config.ROOT_DIR, "data", "memory.jsonl");
     try {
       const content = await fs.readFile(MEMORY_FILE, "utf8");
       const entries: any[] = [];
