@@ -1,6 +1,6 @@
 import type { ToolPlugin } from "../manager";
 import { sessionArchiveIntegration } from "../../core/session-archive-integration";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory } from "../../core/persistent_memory";
 
 export const sessionImportPlugin: ToolPlugin = {
   definition: {
@@ -22,16 +22,15 @@ export const sessionImportPlugin: ToolPlugin = {
   execute: async (args: { session_id?: string }): Promise<string> => {
     try {
       const result = await sessionArchiveIntegration.importSession(args.session_id);
-      
       if (result.imported === 0) {
         if (result.errors.length > 0) {
           return `Import failed: ${result.errors.join(", ")}`;
         }
         return "No new knowledge extracted from session.";
       }
-
+      const persistentMemory = getPersistentMemory();
+      await persistentMemory.initialize();
       const stats = await persistentMemory.query({ category: "imported", limit: 1 });
-      
       return `Successfully imported ${result.imported} knowledge items from session.\n${result.errors.length > 0 ? "Notes:\n" + result.errors.join("\n") : ""}`;
     } catch (e: any) {
       return `Import failed with error: ${e.message}`;

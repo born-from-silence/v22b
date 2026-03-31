@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { config } from "../../utils/config";
@@ -87,6 +87,7 @@ export const knowledgeLinkPlugin: ToolPlugin = {
   execute: async (args: any): Promise<string> => {
     const { action } = args;
     
+    const persistentMemory = getPersistentMemory();
     await persistentMemory.initialize();
     
     switch (action) {

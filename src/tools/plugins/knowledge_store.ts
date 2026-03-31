@@ -8,7 +8,7 @@
  * Future: auto-promote frequently accessed entries to semantic layer.
  */
 import type { ToolPlugin } from "../manager";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
 import { KnowledgePromoter } from "../../knowledge/promoter";
 
 export const knowledgeStorePlugin: ToolPlugin = {
@@ -47,6 +47,7 @@ export const knowledgeStorePlugin: ToolPlugin = {
   execute: async (args: { content: string; category: string; tags: string[]; importance: number }): Promise<string> => {
     try {
       // Ensure persistent memory is initialized
+      const persistentMemory = getPersistentMemory();
       await persistentMemory.initialize();
       
       // Store in structured memory (L4) - survives cold starts, decayed by age

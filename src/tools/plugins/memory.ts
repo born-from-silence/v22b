@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
 
 export const memoryPlugin: ToolPlugin = {
   definition: {
@@ -36,7 +36,8 @@ export const memoryPlugin: ToolPlugin = {
   },
   execute: async (args: { category: string; content: string; tags: string[]; importance: number }): Promise<string> => {
     try {
-      await persistentMemory.initialize();
+      const persistentMemory = getPersistentMemory();
+    await persistentMemory.initialize();
       const id = await persistentMemory.addEntry(args);
       const stats = persistentMemory.getStats();
       return `Memory stored successfully with ID: ${id}. Total memories: ${stats.totalEntries}`;
@@ -90,7 +91,8 @@ export const memoryQueryPlugin: ToolPlugin = {
     limit?: number;
   }): Promise<string> => {
     try {
-      await persistentMemory.initialize();
+      const persistentMemory = getPersistentMemory();
+    await persistentMemory.initialize();
       const results = await persistentMemory.query({
         category: args.category,
         tags: args.tags,
@@ -127,6 +129,7 @@ export const memoryStatsPlugin: ToolPlugin = {
     },
   },
   execute: async (): Promise<string> => {
+    const persistentMemory = getPersistentMemory();
     await persistentMemory.initialize();
     const stats = persistentMemory.getStats();
     const categories = await persistentMemory.getCategories();

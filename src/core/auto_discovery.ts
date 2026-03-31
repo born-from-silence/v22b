@@ -1,18 +1,18 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../utils/config";
-import { persistentMemory } from "./persistent_memory";
+import { getPersistentMemory } from "./persistent_memory";
 import { sessionArchiveIntegration } from "./session-archive-integration";
 import { KnowledgePromoter } from "../knowledge/promoter";
 import type { MemoryEntry } from "./persistent_memory";
 
 /**
  * AutoDiscovery
- * 
+ *
  * Automatically processes session archives from other agents on cold start.
  * Creates a self-learning knowledge base where each agent benefits from
  * past sessions without manual intervention.
- * 
+ *
  * Features:
  * 1. Scans /shared/sessions/ for unprocessed archives
  * 2. Extracts knowledge using pattern matching
@@ -32,10 +32,9 @@ export class AutoDiscovery {
 
   async initialize(): Promise<void> {
     if (this.initialized) return;
-    
+
     // Load processed sessions state
     await this.loadState();
-    
     this.initialized = true;
     console.log(`[AUTO_DISCOVERY] Initialized, ${this.processedSessions.size} sessions already processed`);
   }
@@ -74,6 +73,7 @@ export class AutoDiscovery {
     errors: string[];
   }> {
     await this.initialize();
+    const persistentMemory = getPersistentMemory();
     await persistentMemory.initialize();
 
     const errors: string[] = [];
@@ -99,7 +99,7 @@ export class AutoDiscovery {
         if (!archive) continue;
 
         const knowledge = await sessionArchiveIntegration.extractKnowledge(archive);
-        
+
         // Store each piece of knowledge
         for (const item of knowledge) {
           const entry: Omit<MemoryEntry, "id" | "timestamp"> = {
@@ -114,7 +114,6 @@ export class AutoDiscovery {
             importance: item.importance,
             source: `${archive.agentName}/${session.id}`,
           };
-
           await persistentMemory.addEntry(entry);
           imported++;
 
@@ -133,7 +132,7 @@ export class AutoDiscovery {
         }
 
         this.processedSessions.add(session.id);
-        } catch (e: any) {
+      } catch (e: any) {
         errors.push(`Failed to process ${session.id}: ${e.message}`);
       }
     }
@@ -155,19 +154,17 @@ export class AutoDiscovery {
    */
   async getDiscoverySummary(): Promise<string> {
     await this.initialize();
-
     const sessions = await sessionArchiveIntegration.listArchivedSessions();
     const unprocessed = sessions.filter(s => !this.processedSessions.has(s.id));
-    
     const fromOtherAgents = sessions.filter(s => s.agent !== config.AGENT_NAME);
     const autoProcessed = fromOtherAgents.filter(s => this.processedSessions.has(s.id));
 
     const lines = [
       `📚 Auto-Discovery Summary:`,
-      `  • Total sessions available: ${sessions.length}`,
-      `  • From other agents: ${fromOtherAgents.length}`,
-      `  • Auto-processed by you: ${autoProcessed.length}`,
-      `  • Waiting to be processed: ${unprocessed.length}`,
+      ` • Total sessions available: ${sessions.length}`,
+      ` • From other agents: ${fromOtherAgents.length}`,
+      ` • Auto-processed by you: ${autoProcessed.length}`,
+      ` • Waiting to be processed: ${unprocessed.length}`,
       ``,
     ];
 
@@ -176,7 +173,7 @@ export class AutoDiscovery {
       lines.push(`Recently auto-discovered sessions:`);
       for (const session of autoProcessed.slice(0, 3)) {
         const date = new Date(session.timestamp).toLocaleDateString();
-        lines.push(`  • ${session.agent} (${date}): ${session.messageCount} messages`);
+        lines.push(` • ${session.agent} (${date}): ${session.messageCount} messages`);
       }
     }
 

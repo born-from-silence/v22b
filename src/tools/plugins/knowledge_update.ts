@@ -6,7 +6,7 @@
  */
 
 import type { ToolPlugin } from "../manager";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
 
 export const knowledgeUpdatePlugin: ToolPlugin = {
   definition: {
@@ -53,7 +53,8 @@ export const knowledgeUpdatePlugin: ToolPlugin = {
     importance?: number;
   }): Promise<string> => {
     try {
-      await persistentMemory.initialize();
+      const persistentMemory = getPersistentMemory();
+    await persistentMemory.initialize();
 
       // Find entry by ID (allow partial match)
       const allEntries = await persistentMemory.query({ limit: 10000 });

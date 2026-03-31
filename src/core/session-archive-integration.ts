@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { config } from "../utils/config";
-import { persistentMemory, type MemoryEntry } from "./persistent_memory";
+import { getPersistentMemory, type MemoryEntry } from "./persistent_memory";
 
 export interface SessionArchive {
   sessionId: string;
@@ -188,6 +188,7 @@ export class SessionArchiveIntegration {
     }
 
     // Initialize persistent memory
+    const persistentMemory = getPersistentMemory();
     await persistentMemory.initialize();
 
     // Extract knowledge

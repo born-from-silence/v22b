@@ -6,7 +6,7 @@
  */
 
 import type { ToolPlugin } from "../manager";
-import { persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
 
 export const knowledgeDeletePlugin: ToolPlugin = {
   definition: {
@@ -40,7 +40,8 @@ export const knowledgeDeletePlugin: ToolPlugin = {
         return `[CONFIRM REQUIRED] Set confirm=true to delete entry ${args.entry_id.substring(0, 12)}...\nThis action cannot be undone.`;
       }
 
-      await persistentMemory.initialize();
+      const persistentMemory = getPersistentMemory();
+    await persistentMemory.initialize();
 
       // Find entry by ID (allow partial match)
       const allEntries = await persistentMemory.query({ limit: 10000 });
