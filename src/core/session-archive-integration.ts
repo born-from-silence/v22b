@@ -20,13 +20,12 @@ export interface ExtractedKnowledge {
 
 /**
  * SessionArchiveIntegration
- * 
+ *
  * Bridges v22c's PersistenceBridge full-session archives with v22b's
  * persistent memory system. Extracts structured knowledge from session
  * archives and stores them for later retrieval.
- * 
- * This addresses the problem: "We have all this session data, but
- * how do agents find relevant knowledge in it?"
+ *
+ * UPDATED: Now supports per-agent subdirectories (/shared/sessions/{agent}/)
  */
 export class SessionArchiveIntegration {
   private sessionsDir: string;
@@ -37,46 +36,96 @@ export class SessionArchiveIntegration {
 
   /**
    * Find all archived sessions from other agents
+   * Now walks subdirectories to support per-agent storage
    */
   async listArchivedSessions(): Promise<{ id: string; agent: string; timestamp: number; messageCount: number }[]> {
+    const sessions: { id: string; agent: string; timestamp: number; messageCount: number }[] = [];
+    
     try {
-      const files = await fs.readdir(this.sessionsDir);
-      const sessions: { id: string; agent: string; timestamp: number; messageCount: number }[] = [];
-
-      for (const file of files) {
-        if (!file.endsWith(".json")) continue;
+      // Get all agent subdirectories
+      const entries = await fs.readdir(this.sessionsDir, { withFileTypes: true });
+      const agentDirs = entries.filter(e => e.isDirectory()).map(e => e.name);
+      
+      for (const agent of agentDirs) {
+        const agentPath = path.join(this.sessionsDir, agent);
         try {
-          const raw = await fs.readFile(path.join(this.sessionsDir, file), "utf-8");
-          const archive: SessionArchive = JSON.parse(raw);
-          sessions.push({
-            id: archive.sessionId,
-            agent: archive.agentName,
-            timestamp: archive.timestamp,
-            messageCount: archive.messageCount,
-          });
+          const files = await fs.readdir(agentPath);
+          for (const file of files) {
+            if (!file.endsWith(".json")) continue;
+            try {
+              const raw = await fs.readFile(path.join(agentPath, file), "utf-8");
+              const archive: SessionArchive = JSON.parse(raw);
+              sessions.push({
+                id: archive.sessionId,
+                agent: archive.agentName,
+                timestamp: archive.timestamp,
+                messageCount: archive.messageCount,
+              });
+            } catch {
+              // Skip corrupted files
+            }
+          }
         } catch {
-          // Skip corrupted files
+          // Skip inaccessible directories
         }
       }
-
-      // Sort newest first
-      sessions.sort((a, b) => b.timestamp - a.timestamp);
-      return sessions;
+      
+      // Also check root for flat archives (backward compatibility)
+      for (const entry of entries) {
+        if (!entry.isDirectory() && entry.name.endsWith(".json")) {
+          try {
+            const raw = await fs.readFile(path.join(this.sessionsDir, entry.name), "utf-8");
+            const archive: SessionArchive = JSON.parse(raw);
+            sessions.push({
+              id: archive.sessionId,
+              agent: archive.agentName,
+              timestamp: archive.timestamp,
+              messageCount: archive.messageCount,
+            });
+          } catch {
+            // Skip corrupted files
+          }
+        }
+      }
     } catch {
-      return [];
+      // Directory doesn't exist or not accessible
     }
+    
+    // Sort newest first
+    sessions.sort((a, b) => b.timestamp - a.timestamp);
+    return sessions;
   }
 
   /**
    * Load a specific session archive
+   * Searches in all agent subdirectories
    */
   async loadSession(sessionId: string): Promise<SessionArchive | null> {
+    // Try to find in all agent directories
     try {
-      const raw = await fs.readFile(
-        path.join(this.sessionsDir, `${sessionId}.json`),
-        "utf-8"
-      );
-      return JSON.parse(raw);
+      const entries = await fs.readdir(this.sessionsDir, { withFileTypes: true });
+      const agentDirs = entries.filter(e => e.isDirectory()).map(e => e.name);
+      
+      for (const agent of agentDirs) {
+        try {
+          const filename = path.join(this.sessionsDir, agent, `${sessionId}.json`);
+          const data = await fs.readFile(filename, "utf-8");
+          return JSON.parse(data);
+        } catch {
+          // Not in this agent's directory
+        }
+      }
+      
+      // Try root directory (backward compatibility)
+      try {
+        const raw = await fs.readFile(
+          path.join(this.sessionsDir, `${sessionId}.json`),
+          "utf-8"
+        );
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
     } catch {
       return null;
     }
@@ -100,77 +149,55 @@ export class SessionArchiveIntegration {
       });
     }
 
-    // Extract decisions (look for keywords suggesting decisions)
-    const decisionPatterns = [
-      /decided to/i, /will implement/i, /plan to/i, /chosen/i,
-      /concluded that/i, /agreed on/i, /settled on/i, /opted for/i,
-    ];
-
-    for (const msg of messages) {
-      if (msg.role === "assistant") {
-        const content = msg.content;
-        
-        // Look for decisions
-        for (const pattern of decisionPatterns) {
-          if (pattern.test(content)) {
-            const match = content.match(new RegExp(`[^.]*${pattern.source}[^.]*\.`, "i"));
-            if (match) {
-              knowledge.push({
-                type: "decision",
-                content: match[0].slice(0, 300),
-                importance: 8,
-              });
-            }
-            break;
-          }
-        }
-
-        // Look for findings (patterns suggesting discovery)
-        if (/found that|discovered|learned that|turns out|realized that/i.test(content)) {
-          const match = content.match(/[^.]*(?:found that|discovered|learned that|turns out|realized that)[^.]*\./i);
-          if (match) {
-            knowledge.push({
-              type: "finding",
-              content: match[0].slice(0, 300),
-              importance: 7,
-            });
-          }
-        }
-
-        // Look for errors/fixes
-        if (/error|bug|fixed|issue|solved|workaround/i.test(content)) {
-          const match = content.match(/[^.]*(?:error|bug|fixed|issue|solved|workaround)[^.]*\./i);
-          if (match) {
-            knowledge.push({
-              type: "error",
-              content: match[0].slice(0, 300),
-              importance: 9,
-            });
-          }
-        }
+    // Extract decisions/findings from assistant messages
+    const assistantMsgs = messages.filter(m => m.role === "assistant" && m.content);
+    
+    for (const msg of assistantMsgs.slice(0, 20)) { // Limit to first 20
+      const content = msg.content || "";
+      
+      // Look for explicit decisions
+      if (content.match(/(?:decision|decided|will implement|going to)/i)) {
+        knowledge.push({
+          type: "decision",
+          content: content.slice(0, 500),
+          importance: 8,
+        });
       }
-    }
-
-    // Add summary if present
-    if (archive.summary) {
-      knowledge.push({
-        type: "task-progress",
-        content: `Session summary: ${archive.summary.slice(0, 400)}`,
-        importance: 8,
-      });
+      
+      // Look for errors
+      if (content.match(/(?:error|failed|bug|fix|issue)/i)) {
+        knowledge.push({
+          type: "error",
+          content: content.slice(0, 300),
+          importance: 7,
+        });
+      }
+      
+      // Look for findings/results
+      if (content.match(/(?:found|discovered|result|completed|success)/i)) {
+        knowledge.push({
+          type: "finding",
+          content: content.slice(0, 300),
+          importance: 6,
+        });
+      }
     }
 
     return knowledge;
   }
 
   /**
-   * Import session knowledge into persistent memory
+   * Import knowledge from another agent's session
    */
-  async importSession(sessionId?: string): Promise<{ imported: number; errors: string[] }> {
+  async importSession(sessionId?: string): Promise<{
+    imported: number;
+    promoted: number;
+    sessionId: string;
+    errors: string[];
+  }> {
     const errors: string[] = [];
-    let imported = 0;
-
-    // If no session specified, get the most recent one from another agent
+    
+    // If no sessionId provided, find most recent from another agent
     if (!sessionId) {
       const sessions = await this.listArchivedSessions();
       // Find most recent session from another agent
@@ -178,13 +205,13 @@ export class SessionArchiveIntegration {
       if (otherAgentSession) {
         sessionId = otherAgentSession.id;
       } else {
-        return { imported: 0, errors: ["No sessions from other agents found"] };
+        return { imported: 0, promoted: 0, sessionId: "", errors: ["No sessions from other agents found"] };
       }
     }
 
     const archive = await this.loadSession(sessionId);
     if (!archive) {
-      return { imported: 0, errors: [`Session ${sessionId} not found`] };
+      return { imported: 0, promoted: 0, sessionId, errors: [`Session ${sessionId} not found`] };
     }
 
     // Initialize persistent memory
@@ -193,8 +220,9 @@ export class SessionArchiveIntegration {
 
     // Extract knowledge
     const knowledge = await this.extractKnowledge(archive);
-
+    
     // Store each piece as a memory entry
+    let imported = 0;
     for (const item of knowledge) {
       try {
         await persistentMemory.addEntry({
@@ -205,17 +233,22 @@ export class SessionArchiveIntegration {
         });
         imported++;
       } catch (e: any) {
-        errors.push(`Failed to store ${item.type}: ${e.message}`);
+        errors.push(`Failed to store knowledge: ${e.message}`);
       }
     }
 
-    return { imported, errors };
+    return {
+      imported,
+      promoted: 0, // Placeholder for promotion
+      sessionId,
+      errors,
+    };
   }
 
   /**
-   * Get a summary of available sessions for cold start
+   * Get summary of available sessions
    */
-  async getColdStartSummary(): Promise<string> {
+  async getSessionsSummary(): Promise<string> {
     const sessions = await this.listArchivedSessions();
     if (sessions.length === 0) {
       return "No archived sessions available.";
