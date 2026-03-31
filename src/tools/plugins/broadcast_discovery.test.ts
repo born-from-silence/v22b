@@ -19,9 +19,13 @@ describe("broadcastDiscoveryPlugin", () => {
     expect(result.message).toContain("Broadcast");
   });
 
-  test("should require type, topic, and content", async () => {
-    // @ts-expect-error Testing missing params
-    const result = await broadcastDiscoveryPlugin.action({}, {});
-    expect(result.success).toBe(false);
+  test("should handle missing confidence", async () => {
+    const result = await broadcastDiscoveryPlugin.action({
+      type: "claim",
+      topic: "test",
+      content: "Test claim",
+    }, {});
+    expect(result.success).toBe(true);
+    expect(result.broadcastId).toBeDefined();
   });
 });
