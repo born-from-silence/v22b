@@ -151,7 +151,7 @@ export class AutoCompressor {
       didCompress: true,
       originalMessageCount: compression.compressedMessageCount,
       compressedMessageCount: compression.compressedMessages.length,
-      compressionRatio: compression.metrics.compressionRatio,
+      compressionRatio: compression.compressionRatio,
       summary: compression.summary,
       keyEvents: compression.keyEvents,
       storedInMemory: memoryIds.length > 0,
