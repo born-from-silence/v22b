@@ -10,7 +10,7 @@ describe("bootContextPlugin", () => {
       expect(parsed.success).toBe(true);
       expect(parsed.action).toBe("config");
       expect(parsed.config.maxSessions).toBe(3);
-      expect(parsed.config.minPriority).toBe(5);
+      expect(parsed.config.minPriority).toBe(4);
       expect(parsed.config.includeKeyEvents).toBe(true);
       expect(parsed.config.maxEventsPerSession).toBe(5);
       expect(parsed.config.maxContextLength).toBe(4000);

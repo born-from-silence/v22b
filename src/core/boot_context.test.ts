@@ -7,7 +7,7 @@ const mockQuery = vi.hoisted(() => vi.fn());
 const mockStoreChunk = vi.hoisted(() => vi.fn());
 
 vi.mock("./semantic-memory", () => ({
-  semanticMemoryStore: {
+  summariesStore: {
     storeChunk: mockStoreChunk,
     query: mockQuery,
     initialize: vi.fn().mockResolvedValue(undefined),
@@ -133,7 +133,7 @@ describe("BootContextReconstructor", () => {
       const reconstructor = new BootContextReconstructor();
       const cfg = reconstructor.getConfig();
       expect(cfg.maxSessions).toBe(3);
-      expect(cfg.minPriority).toBe(5);
+      expect(cfg.minPriority).toBe(4);
       expect(cfg.includeKeyEvents).toBe(true);
       expect(cfg.maxEventsPerSession).toBe(5);
       expect(cfg.maxContextLength).toBe(4000);

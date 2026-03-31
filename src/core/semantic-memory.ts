@@ -440,3 +440,19 @@ export function createTestSemanticMemoryStore(testDir: string): SemanticMemorySt
 // Deprecated: Use getSemanticMemoryStore() instead
 // This reference is kept for backward compatibility but will be removed
 export const semanticMemoryStore = getSemanticMemoryStore();
+
+// Summaries store for session archives
+let _summariesStoreInstance: SemanticMemoryStore | null = null;
+
+export function getSummariesStore(): SemanticMemoryStore {
+  if (!_summariesStoreInstance) {
+    _summariesStoreInstance = new SemanticMemoryStore("summaries");
+  }
+  return _summariesStoreInstance;
+}
+
+export function createTestSummariesStore(testDir: string): SemanticMemoryStore {
+  return new SemanticMemoryStore("summaries", testDir);
+}
+
+export const summariesStore = getSummariesStore();

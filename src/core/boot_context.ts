@@ -4,7 +4,7 @@
  * Rebuilds working memory (L1) from semantic memory (L3) on cold start.
  */
 import type { Message } from "./memory";
-import { semanticMemoryStore } from "./semantic-memory";
+import { summariesStore } from "./semantic-memory";
 
 export interface BootContextConfig {
   maxSessions: number;
@@ -16,7 +16,7 @@ export interface BootContextConfig {
 
 const DEFAULT_CONFIG: BootContextConfig = {
   maxSessions: 3,
-  minPriority: 5,
+  minPriority: 4,  // Changed from 5 to match actual semantic chunk priorities
   includeKeyEvents: true,
   maxEventsPerSession: 5,
   maxContextLength: 4000,
@@ -52,10 +52,10 @@ export class BootContextReconstructor {
    * Uses tags that actually exist in the data: "success", "important", "config", "knowledge_store"
    */
   async querySessions(): Promise<any[]> {
-    const allChunks = await semanticMemoryStore.query({
+    const allChunks = await summariesStore.query({
       keywords: [],
       limit: 100,
-      minPriority: this.config.minPriority,
+      minPriority: 0,
     });
 
     // Filter by high-value tags that exist in our data
@@ -64,9 +64,11 @@ export class BootContextReconstructor {
     const sessions: any[] = [];
     const seenSessions = new Set<string>();
 
-    // First pass: high-priority tagged content
+    // First pass: high-priority chunks (meets minPriority OR has priority tag)
     for (const chunk of allChunks) {
-      if (chunk.tags.some((t: string) => priorityTags.includes(t))) {
+      const importance = chunk.priority || 0;
+      const hasPriorityTag = chunk.tags?.some((t: string) => priorityTags.includes(t));
+      if (importance >= this.config.minPriority || hasPriorityTag) {
         const sessionId = chunk.sessionId || "unknown";
         if (!seenSessions.has(sessionId)) {
           seenSessions.add(sessionId);
@@ -78,7 +80,8 @@ export class BootContextReconstructor {
     // Second pass: fill with any high-priority chunks
     for (const chunk of allChunks) {
       const sessionId = chunk.sessionId || "unknown";
-      if (!seenSessions.has(sessionId) && sessions.length < this.config.maxSessions * 3) {
+      const importance = chunk.priority || 0;
+      if (importance >= this.config.minPriority && !seenSessions.has(sessionId) && sessions.length < this.config.maxSessions * 3) {
         seenSessions.add(sessionId);
         sessions.push(chunk);
       }
@@ -92,7 +95,7 @@ export class BootContextReconstructor {
    * Uses tags: "success", "fix", "solution", "test"
    */
   async queryEvents(): Promise<any[]> {
-    const allChunks = await semanticMemoryStore.query({
+    const allChunks = await summariesStore.query({
       keywords: [],
       limit: this.config.maxSessions * this.config.maxEventsPerSession * 3,
       minPriority: this.config.minPriority,
