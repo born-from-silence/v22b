@@ -16,12 +16,8 @@ async function loadSessionMessages(sessionId: string): Promise<any[] | null> {
     const files = await fs.readdir(historyDir);
     const sessionFiles = files.filter(f => f.startsWith('session_') && f.endsWith('.json'));
     
-    // Sort by mtime, newest first
-    sessionFiles.sort(async (a, b) => {
-      const statA = await fs.stat(path.join(historyDir, a));
-      const statB = await fs.stat(path.join(historyDir, b));
-      return statB.mtimeMs - statA.mtimeMs;
-    });
+    // Sort by filename (which contains timestamp), newest first
+    sessionFiles.sort((a, b) => b.localeCompare(a));
     
     for (const file of sessionFiles) {
       const filepath = path.join(historyDir, file);

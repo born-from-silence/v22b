@@ -1,6 +1,9 @@
 import type { ToolPlugin } from "../manager";
 import { sessionArchiveIntegration } from "../../core/session-archive-integration";
-import { getPersistentMemory } from "../../core/persistent_memory";
+
+interface ImportInput {
+  sessionId?: string;
+}
 
 export const sessionImportPlugin: ToolPlugin = {
   definition: {
@@ -11,51 +14,25 @@ export const sessionImportPlugin: ToolPlugin = {
       parameters: {
         type: "object",
         properties: {
-          session_id: {
+          sessionId: {
             type: "string",
-            description: "Optional: Specific session ID to import from. If not provided, imports the most recent session from another agent.",
+            description: "Optional session ID. If omitted, imports from the most recent session from another agent.",
           },
         },
       },
     },
   },
-  execute: async (args: { session_id?: string }): Promise<string> => {
+  execute: async (args: ImportInput) => {
     try {
-      const result = await sessionArchiveIntegration.importSession(args.session_id);
-      if (result.imported === 0) {
-        if (result.errors.length > 0) {
-          return `Import failed: ${result.errors.join(", ")}`;
-        }
-        return "No new knowledge extracted from session.";
-      }
-      const persistentMemory = getPersistentMemory();
-      await persistentMemory.initialize();
-      const stats = await persistentMemory.query({ category: "imported", limit: 1 });
-      return `Successfully imported ${result.imported} knowledge items from session.\n${result.errors.length > 0 ? "Notes:\n" + result.errors.join("\n") : ""}`;
+      const result = await sessionArchiveIntegration.importSession(args.sessionId);
+      return JSON.stringify(result, null, 2);
     } catch (e: any) {
-      return `Import failed with error: ${e.message}`;
-    }
-  },
-};
-
-export const sessionListPlugin: ToolPlugin = {
-  definition: {
-    type: "function",
-    function: {
-      name: "session_list",
-      description: "List archived sessions available from other agents. Shows sessions that can be imported for knowledge extraction.",
-      parameters: {
-        type: "object",
-        properties: {},
-      },
-    },
-  },
-  execute: async (): Promise<string> => {
-    try {
-      const summary = await sessionArchiveIntegration.getColdStartSummary();
-      return summary;
-    } catch (e: any) {
-      return `Failed to list sessions: ${e.message}`;
+      return JSON.stringify({
+        imported: 0,
+        promoted: 0,
+        sessionId: args.sessionId || "",
+        errors: [String(e)],
+      }, null, 2);
     }
   },
 };
