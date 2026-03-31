@@ -25,6 +25,8 @@ import { applySuggestionsPlugin } from './tools/plugins/apply_suggestions';
 import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 import { knowledgeExportPlugin } from './tools/plugins/knowledge_export';
 import { autoLinkPlugin } from './tools/plugins/auto_link';
+import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
+import { bootContextPlugin } from './tools/plugins/boot_context';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -68,6 +70,8 @@ async function main() {
   await tools.registerTool(knowledgeAnalyticsPlugin);
   await tools.registerTool(knowledgeExportPlugin);
 await tools.registerTool(autoLinkPlugin);
+await tools.registerTool(autoCompressorPlugin);
+await tools.registerTool(bootContextPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
