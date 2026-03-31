@@ -149,8 +149,8 @@ export class AutoCompressor {
 
     const result: AutoCompressionResult = {
       didCompress: true,
-      originalMessageCount: compression.compressedMessageCount,
-      compressedMessageCount: compression.compressedMessages.length,
+      originalMessageCount: compression.originalMessages,
+      compressedMessageCount: compression.compressedMessages,
       compressionRatio: compression.compressionRatio,
       summary: compression.summary,
       keyEvents: compression.keyEvents,

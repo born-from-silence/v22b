@@ -18,7 +18,7 @@ describe("PersistentMemory", () => {
   afterEach(async () => {
     // Clean up temp directory
     try {
-      await fs.rmdir(tempDir, { recursive: true });
+      await fs.rm(tempDir, { recursive: true, force: true });
     } catch {
       // Ignore cleanup errors
     }
@@ -60,8 +60,8 @@ describe("PersistentMemory", () => {
       const stats1 = pm1.getStats();
       expect(stats1.totalEntries).toBe(1);
 
-      await fs.rmdir(tempDir1, { recursive: true });
-      await fs.rmdir(tempDir2, { recursive: true });
+      await fs.rm(tempDir1, { recursive: true, force: true });
+      await fs.rm(tempDir2, { recursive: true, force: true });
     });
   });
 

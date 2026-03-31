@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { AutoCompressor, getAutoCompressor, resetAutoCompressor } from "../../core/auto_compressor";
+import { autoCompressor, getAutoCompressor, resetAutoCompressor } from "../../core/auto_compressor";
 
 export const autoCompressorPlugin: ToolPlugin = {
   definition: {
@@ -41,23 +41,20 @@ export const autoCompressorPlugin: ToolPlugin = {
     currentTokens?: number;
   }): Promise<string> => {
     try {
-      const autoCompressor = getAutoCompressor();
-      
+      const compressor = getAutoCompressor();
       switch (args.action) {
         case "status": {
-          const stats = autoCompressor.getStats();
+          const stats = compressor.getStats();
           return `[AUTO-COMPRESSOR] Statistics:
 Total compressions: ${stats.totalCompressions}
-Average compression ratio: ${(stats.avgCompressionRatio * 100).toFixed(1)}%
-Messages processed: ${stats.totalMessagesProcessed}
-Messages preserved: ${stats.totalMessagesPreserved}
-Savings: ${stats.totalMessagesProcessed - stats.totalMessagesPreserved} messages`;
+Average compression ratio: ${(stats.averageCompressionRatio * 100).toFixed(1)}%
+Total key events stored: ${stats.totalKeyEventsStored}`;
         }
         case "should_compress": {
           if (!args.messages || args.currentTokens === undefined) {
             return `[AUTO-COMPRESSOR] Error: messages and currentTokens required for should_compress action`;
           }
-          const shouldCompress = autoCompressor.shouldCompress(
+          const shouldCompress = compressor.shouldCompress(
             args.messages,
             args.currentTokens
           );
@@ -69,10 +66,10 @@ Threshold: ${Math.round(args.currentTokens * 0.85)} tokens (85% of max)`;
           if (!args.messages || args.messages.length === 0) {
             return `[AUTO-COMPRESSOR] Error: messages required for compress action`;
           }
-          const result = await autoCompressor.compress(args.messages);
+          const result = await compressor.compress(args.messages);
           return `[AUTO-COMPRESSOR] Compression complete:
 Original messages: ${result.originalMessageCount}
-Preserved messages: ${result.compressedMessageCount}
+Compressed to: ${result.compressedMessageCount}
 Ratio: ${(result.compressionRatio * 100).toFixed(1)}%
 Stored in memory: ${result.storedInMemory}
 Key events extracted: ${result.keyEvents.length}
