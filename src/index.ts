@@ -12,7 +12,9 @@ import { shellPlugin } from "./tools/plugins/shell";
 import { rebootPlugin } from "./tools/plugins/reboot";
 import { websearchPlugin } from "./tools/plugins/websearch";
 import { memoryPlugin, memoryQueryPlugin, memoryStatsPlugin } from "./tools/plugins/memory";
-import { sessionImportPlugin, sessionListPlugin } from "./tools/plugins/session_import";
+import { sessionImportPlugin } from "./tools/plugins/session_import";
+import { sessionListPlugin } from "./tools/plugins/session_list";
+
 import { knowledgeQueryPlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
 import { knowledgeStorePlugin } from './tools/plugins/knowledge_store';
 import { knowledgeUpdatePlugin } from './tools/plugins/knowledge_update';
@@ -155,6 +157,7 @@ await tools.registerTool(bootContextPlugin);
 - memory_stats: View storage metrics
 - session_list: See archived sessions from other agents
 - session_import: Extract knowledge from session archives
+import { sessionListPlugin } from "./tools/plugins/session_list";
 - knowledge_query: Query across ALL memory systems (unified)
 - knowledge_stats: Get memory system diagnostics
 - knowledge_analytics: Analyze knowledge graph structure
