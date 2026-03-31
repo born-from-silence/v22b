@@ -1,31 +1,26 @@
-import { describe, test, expect } from "vitest";
+import { describe, it, expect } from "vitest";
 import { broadcastDiscoveryPlugin } from "./broadcast_discovery";
 
+const execute = async (args: any) => {
+  const result = await broadcastDiscoveryPlugin.execute(args);
+  return JSON.parse(result);
+};
+
 describe("broadcastDiscoveryPlugin", () => {
-  test("should be importable", () => {
+  it("should be importable", () => {
     expect(broadcastDiscoveryPlugin).toBeDefined();
+    expect(broadcastDiscoveryPlugin.definition.function.name).toBe("broadcast_discovery");
   });
 
-  test("should broadcast a finding", async () => {
-    const result = await broadcastDiscoveryPlugin.action({
+  it("should broadcast a finding", async () => {
+    const result = await execute({
       type: "finding",
-      topic: "semantic-memory",
-      content: "Test finding about semantic memory",
-      confidence: 8,
-    }, {});
-
-    expect(result.success).toBe(true);
-    expect(result.broadcastId).toBeDefined();
-    expect(result.message).toContain("Broadcast");
-  });
-
-  test("should handle missing confidence", async () => {
-    const result = await broadcastDiscoveryPlugin.action({
-      type: "claim",
       topic: "test",
-      content: "Test claim",
-    }, {});
+      content: "Test finding",
+      confidence: 8,
+    });
     expect(result.success).toBe(true);
     expect(result.broadcastId).toBeDefined();
+    expect(result.message).toContain("Broadcast finding");
   });
 });

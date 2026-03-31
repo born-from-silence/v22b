@@ -33,7 +33,7 @@ export const broadcastDiscoveryPlugin: ToolPlugin = {
       },
     },
   },
-  action: async (args: { type: string; topic: string; content: string; confidence?: number }) => {
+  execute: async (args: { type: string; topic: string; content: string; confidence?: number }) => {
     try {
       const broadcast = {
         id: `broadcast-${Date.now()}`,
@@ -43,30 +43,30 @@ export const broadcastDiscoveryPlugin: ToolPlugin = {
         ...args,
         confidence: args.confidence || 5,
       };
-      
+
       // Write to shared broadcast log
       const fs = await import("fs");
       const path = await import("path");
       const broadcastDir = path.join("/shared", "knowledge", "broadcasts");
-      
+
       if (!fs.existsSync(broadcastDir)) {
         fs.mkdirSync(broadcastDir, { recursive: true });
       }
-      
+
       const broadcastFile = path.join(broadcastDir, `${broadcast.id}.json`);
       fs.writeFileSync(broadcastFile, JSON.stringify(broadcast, null, 2));
-      
-      return {
+
+      return JSON.stringify({
         success: true,
         broadcastId: broadcast.id,
         message: `Broadcast ${args.type} on '${args.topic}' to all agents`,
         confidence: args.confidence || 5,
-      };
+      });
     } catch (error) {
-      return {
+      return JSON.stringify({
         success: false,
         error: error instanceof Error ? error.message : String(error),
-      };
+      });
     }
   },
 };

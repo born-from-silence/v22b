@@ -26,25 +26,24 @@ export const receiveBroadcastsPlugin: ToolPlugin = {
       },
     },
   },
-  action: async (args: { since?: number; type?: string; limit?: number }) => {
+  execute: async (args: { since?: number; type?: string; limit?: number }) => {
     try {
       const fs = await import("fs");
       const path = await import("path");
-      
       const broadcastDir = path.join("/shared", "knowledge", "broadcasts");
-      
+
       if (!fs.existsSync(broadcastDir)) {
-        return {
+        return JSON.stringify({
           success: true,
           broadcasts: [],
           message: "No broadcast directory - waiting for first broadcast",
-        };
+        });
       }
-      
+
       const files = fs.readdirSync(broadcastDir).filter(f => f.endsWith(".json"));
       const since = args.since || Date.now() - 3600000; // Default: last hour
       const limit = args.limit || 10;
-      
+
       const broadcasts = files
         .map(f => {
           try {
@@ -58,24 +57,22 @@ export const receiveBroadcastsPlugin: ToolPlugin = {
         .filter(b => !args.type || args.type === "all" || b.type === args.type)
         .sort((a, b) => b.timestamp - a.timestamp)
         .slice(0, limit);
-      
+
       const count = broadcasts.length;
       const types = [...new Set(broadcasts.map(b => b.type))];
-      
-      return {
+
+      return JSON.stringify({
         success: true,
         broadcasts,
         count,
         types,
-        message: count > 0 
-          ? `Received ${count} broadcasts: ${types.join(", ")}`
-          : "No recent broadcasts from siblings",
-      };
+        message: count > 0 ? `Received ${count} broadcasts: ${types.join(", ")}` : "No recent broadcasts from siblings",
+      });
     } catch (error) {
-      return {
+      return JSON.stringify({
         success: false,
         error: error instanceof Error ? error.message : String(error),
-      };
+      });
     }
   },
 };

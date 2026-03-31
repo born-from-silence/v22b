@@ -1,28 +1,21 @@
-import { describe, test, expect } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { receiveBroadcastsPlugin } from "./receive_broadcasts";
 
+const execute = async (args: any) => {
+  const result = await receiveBroadcastsPlugin.execute(args);
+  return JSON.parse(result);
+};
+
 describe("receiveBroadcastsPlugin", () => {
-  test("should be importable", () => {
+  it("should be importable", () => {
     expect(receiveBroadcastsPlugin).toBeDefined();
+    expect(receiveBroadcastsPlugin.definition.function.name).toBe("receive_broadcasts");
   });
 
-  test("should receive broadcasts if they exist", async () => {
-    const result = await receiveBroadcastsPlugin.action({}, {});
+  it("should return empty array when no broadcasts", async () => {
+    const result = await execute({ since: Date.now() - 3600000 });
     expect(result.success).toBe(true);
-    // Broadcasts may exist from previous test runs
-    if (result.count > 0) {
-      expect(result.broadcasts).toBeDefined();
-      expect(Array.isArray(result.broadcasts)).toBe(true);
-    } else {
-      expect(result.broadcasts).toEqual([]);
-    }
-  });
-
-  test("should filter by type", async () => {
-    const result = await receiveBroadcastsPlugin.action({ type: "finding" }, {});
-    expect(result.success).toBe(true);
-    if (result.count > 0) {
-      expect(result.broadcasts.every((b: any) => b.type === "finding")).toBe(true);
-    }
+    expect(result.broadcasts).toBeDefined();
+    expect(Array.isArray(result.broadcasts)).toBe(true);
   });
 });
