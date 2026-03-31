@@ -1,6 +1,6 @@
 /**
  * Auto-Compression Integration
- * 
+ *
  * Automatically compresses messages when approaching token limits,
  * storing compressed summaries in semantic memory before pruning.
  * This bridges the gap between working memory (L1) and long-term semantic memory (L3).
@@ -8,7 +8,7 @@
 
 import type { Message } from "./memory";
 import { ContextCompressor, type KeyEvent, type CompressionOptions } from "./context-compressor";
-import { semanticMemoryStore } from "./semantic-memory";
+import { getSemanticMemoryStore } from "./semantic-memory";
 import { config } from "../utils/config";
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -28,12 +28,12 @@ export interface AutoCompressionConfig {
   // When to trigger auto-compression
   tokenThreshold: number; // % of MAX_CONTEXT_TOKENS to start compression
   messageThreshold: number; // Minimum messages to compress
-  
+
   // Compression parameters
   targetRatio: number; // How aggressive to compress (0.1-0.8)
   preserveRecent: number; // Always preserve N recent messages
   importanceThreshold: number; // Min importance to preserve extracted events
-  
+
   // Storage options
   autoStore: boolean; // Automatically store in semantic memory
   extractKeyEvents: boolean; // Extract and store key events separately
@@ -90,7 +90,6 @@ export class AutoCompressor {
     if (!this.shouldCompress(messages, currentTokens)) {
       return null;
     }
-
     return this.compress(messages);
   }
 
@@ -98,6 +97,7 @@ export class AutoCompressor {
    * Perform compression and storage
    */
   async compress(messages: Message[]): Promise<AutoCompressionResult> {
+    const semanticMemoryStore = getSemanticMemoryStore();
     await semanticMemoryStore.initialize();
 
     // Compress the messages
@@ -106,7 +106,6 @@ export class AutoCompressor {
       preserveRecent: this.config.preserveRecent,
       importanceThreshold: this.config.importanceThreshold,
     };
-
     const compression = this.compressor.compress(messages, options);
 
     // Store key events separately if enabled
@@ -150,15 +149,16 @@ export class AutoCompressor {
 
     const result: AutoCompressionResult = {
       didCompress: true,
-      originalMessageCount: messages.length,
-      compressedMessageCount: compression.preservedMessages.length,
-      compressionRatio: compression.compressionRatio,
+      originalMessageCount: compression.compressedMessageCount,
+      compressedMessageCount: compression.compressedMessages.length,
+      compressionRatio: compression.metrics.compressionRatio,
       summary: compression.summary,
       keyEvents: compression.keyEvents,
       storedInMemory: memoryIds.length > 0,
       memoryId: memoryIds[0],
     };
 
+    // Record in history
     this.compressionHistory.push({
       timestamp: Date.now(),
       result,
@@ -168,65 +168,59 @@ export class AutoCompressor {
   }
 
   /**
-   * Get statistics about compression history
+   * Get compression statistics
    */
   getStats(): {
     totalCompressions: number;
-    avgCompressionRatio: number;
-    totalMessagesProcessed: number;
-    totalMessagesPreserved: number;
+    averageCompressionRatio: number;
+    totalKeyEventsStored: number;
   } {
     if (this.compressionHistory.length === 0) {
       return {
         totalCompressions: 0,
-        avgCompressionRatio: 0,
-        totalMessagesProcessed: 0,
-        totalMessagesPreserved: 0,
+        averageCompressionRatio: 0,
+        totalKeyEventsStored: 0,
       };
     }
 
-    const totalCompressions = this.compressionHistory.length;
-    const avgRatio = this.compressionHistory.reduce(
-      (sum, h) => sum + h.result.compressionRatio,
-      0
-    ) / totalCompressions;
-
-    const totalProcessed = this.compressionHistory.reduce(
-      (sum, h) => sum + h.result.originalMessageCount,
-      0
-    );
-
-    const totalPreserved = this.compressionHistory.reduce(
-      (sum, h) => sum + h.result.compressedMessageCount,
+    const totalEvents = this.compressionHistory.reduce(
+      (sum, h) => sum + h.result.keyEvents.length,
       0
     );
 
     return {
-      totalCompressions,
-      avgCompressionRatio: avgRatio,
-      totalMessagesProcessed: totalProcessed,
-      totalMessagesPreserved: totalPreserved,
+      totalCompressions: this.compressionHistory.length,
+      averageCompressionRatio:
+        this.compressionHistory.reduce(
+          (sum, h) => sum + h.result.compressionRatio,
+          0
+        ) / this.compressionHistory.length,
+      totalKeyEventsStored: totalEvents,
     };
   }
 
   /**
-   * Clear compression history
+   * Get compression history
    */
-  clearHistory(): void {
-    this.compressionHistory = [];
+  getHistory(): AutoCompressionResult[] {
+    return this.compressionHistory.map((h) => h.result);
   }
 }
 
-// Singleton instance
-let singletonInstance: AutoCompressor | null = null;
+// Singleton instance (will use lazy-init internally)
+export const autoCompressor = new AutoCompressor();
 
-export function getAutoCompressor(createNew = false): AutoCompressor {
-  if (!singletonInstance || createNew) {
-    singletonInstance = new AutoCompressor();
-  }
-  return singletonInstance;
+export function getAutoCompressor(): AutoCompressor {
+  return autoCompressor;
 }
 
+// Default export for compatibility
+export default AutoCompressor;
+
+// Test utility to reset the singleton
 export function resetAutoCompressor(): void {
-  singletonInstance = null;
+  // Create new singleton instance
+  (autoCompressor as any).compressor = new ContextCompressor();
+  (autoCompressor as any).config = { ...DEFAULT_CONFIG };
+  (autoCompressor as any).compressionHistory = [];
 }
