@@ -1,6 +1,6 @@
 /**
  * Boot Context Reconstructor - Fixed Version
- * 
+ *
  * Rebuilds working memory (L1) from semantic memory (L3) on cold start.
  */
 import type { Message } from "./memory";
@@ -16,7 +16,7 @@ export interface BootContextConfig {
 
 const DEFAULT_CONFIG: BootContextConfig = {
   maxSessions: 3,
-  minPriority: 4,  // Changed from 5 to match actual semantic chunk priorities
+  minPriority: 4, // Changed from 5 to match actual semantic chunk priorities
   includeKeyEvents: true,
   maxEventsPerSession: 5,
   maxContextLength: 4000,
@@ -27,7 +27,11 @@ export interface ReconstructedSession {
   timestamp: number;
   agentName: string;
   summary: string;
-  keyEvents: Array<{ type: string; content: string; importance: number; }>;
+  keyEvents: Array<{
+    type: string;
+    content: string;
+    importance: number;
+  }>;
 }
 
 export interface BootContextResult {
@@ -44,12 +48,16 @@ export class BootContextReconstructor {
 
   constructor(config: Partial<BootContextConfig> = {}) {
     const maxSessions = config.maxSessions ? Math.min(config.maxSessions, 10) : DEFAULT_CONFIG.maxSessions;
-    this.config = { ...DEFAULT_CONFIG, ...config, maxSessions };
+    this.config = {
+      ...DEFAULT_CONFIG,
+      ...config,
+      maxSessions,
+    };
   }
 
   /**
    * Query semantic memory for chunks
-   * Uses tags that actually exist in the data: "success", "important", "config", "knowledge_store"
+   * Updated to match actual tags found in data: "tool-execution" (priority 10) and "roles:user" (priority 4)
    */
   async querySessions(): Promise<any[]> {
     const allChunks = await summariesStore.query({
@@ -58,9 +66,10 @@ export class BootContextReconstructor {
       minPriority: 0,
     });
 
-    // Filter by high-value tags that exist in our data
-    // Priority: success, important, config, knowledge_store
-    const priorityTags = ["success", "important", "config", "knowledge_store", "implementation", "completion"];
+    // Match actual tags that exist in semantic memory chunks
+    // Primary: "tool-execution" (high importance), Secondary: "roles:user" (has data with conversation)
+    const priorityTags = ["tool-execution", "success", "implementation", "completion", "config"];
+    
     const sessions: any[] = [];
     const seenSessions = new Set<string>();
 
@@ -68,6 +77,7 @@ export class BootContextReconstructor {
     for (const chunk of allChunks) {
       const importance = chunk.priority || 0;
       const hasPriorityTag = chunk.tags?.some((t: string) => priorityTags.includes(t));
+      
       if (importance >= this.config.minPriority || hasPriorityTag) {
         const sessionId = chunk.sessionId || "unknown";
         if (!seenSessions.has(sessionId)) {
@@ -81,7 +91,9 @@ export class BootContextReconstructor {
     for (const chunk of allChunks) {
       const sessionId = chunk.sessionId || "unknown";
       const importance = chunk.priority || 0;
-      if (importance >= this.config.minPriority && !seenSessions.has(sessionId) && sessions.length < this.config.maxSessions * 3) {
+      
+      if (importance >= this.config.minPriority && !seenSessions.has(sessionId) && 
+          sessions.length < this.config.maxSessions * 3) {
         seenSessions.add(sessionId);
         sessions.push(chunk);
       }
@@ -92,7 +104,7 @@ export class BootContextReconstructor {
 
   /**
    * Query for key events
-   * Uses tags: "success", "fix", "solution", "test"
+   * Updated to match actual tags in semantic memory
    */
   async queryEvents(): Promise<any[]> {
     const allChunks = await summariesStore.query({
@@ -101,9 +113,11 @@ export class BootContextReconstructor {
       minPriority: this.config.minPriority,
     });
 
-    const eventTags = ["success", "fix", "solution", "test", "verification"];
+    // Match tags that actually exist in chunks
+    const eventTags = ["tool-execution", "success", "fix", "solution", "test", "verification"];
+    
     return allChunks.filter((chunk: any) => 
-      chunk.tags.some((t: string) => eventTags.includes(t))
+      chunk.tags?.some((t: string) => eventTags.includes(t))
     );
   }
 
@@ -120,9 +134,10 @@ export class BootContextReconstructor {
       }
 
       const sessionMap = new Map<string, ReconstructedSession>();
-      
+
       for (const chunk of sessionChunks) {
         const sessionId = chunk.sessionId || "unknown";
+        
         if (!sessionMap.has(sessionId)) {
           sessionMap.set(sessionId, {
             sessionId,
@@ -138,14 +153,16 @@ export class BootContextReconstructor {
       for (const event of eventChunks) {
         const sessionId = event.sessionId || "unknown";
         const session = sessionMap.get(sessionId);
+        
         if (session && session.keyEvents.length < this.config.maxEventsPerSession) {
-          const eventType = event.tags.find((t: string) => 
+          // Find the event type
+          const eventType = event.tags?.find((t: string) => 
             ["success", "fix", "solution", "test", "verification"].includes(t)
           ) || "event";
           
           session.keyEvents.push({
             type: eventType,
-            content: event.summary,
+            content: event.summary?.slice(0, 100) || "No summary",
             importance: event.priority || 5,
           });
         }
@@ -168,7 +185,7 @@ export class BootContextReconstructor {
 
       const formattedContext = this.formatContext(sessions);
       const truncated = formattedContext.slice(0, this.config.maxContextLength);
-      
+
       return {
         success: true,
         sessions,
@@ -206,7 +223,7 @@ export class BootContextReconstructor {
       if (session.keyEvents.length > 0) {
         lines.push("  Key events:");
         for (const event of session.keyEvents) {
-          lines.push(`    • ${event.type}: ${event.content.slice(0, 80)}...`);
+          lines.push(`    - ${event.type}: ${event.content.slice(0, 80)}...`);
         }
       }
       lines.push("");
@@ -215,29 +232,38 @@ export class BootContextReconstructor {
     lines.push("=== END PRIOR CONTEXT ===");
     lines.push("");
     lines.push("Continue from prior work seamlessly.");
-    
+
     return lines.join("\n");
   }
 
   async rebuildWorkingMemory(): Promise<Message | null> {
     const result = await this.reconstruct();
+    
     if (!result.success || result.totalSessions === 0) {
       return null;
     }
-    return { role: "system", content: result.formattedContext };
+
+    return {
+      role: "system",
+      content: result.formattedContext,
+    };
   }
 
   async getHandoffSummary(): Promise<string> {
     const result = await this.reconstruct();
+    
     if (!result.success || result.totalSessions === 0) {
       return "No prior session context available.";
     }
+
     const lines: string[] = [
       `Prior work: ${result.totalSessions} sessions, ${result.totalEvents} key events`,
     ];
+
     for (const session of result.sessions.slice(0, 2)) {
       lines.push(`- ${session.agentName}: ${session.summary.slice(0, 80)}...`);
     }
+
     return lines.join("\n");
   }
 
