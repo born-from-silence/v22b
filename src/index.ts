@@ -28,6 +28,7 @@ import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 import { knowledgeExportPlugin } from './tools/plugins/knowledge_export';
 import { knowledgeSynthesizePlugin } from './tools/plugins/knowledge_synthesize';
 import { autoLinkPlugin } from './tools/plugins/auto_link';
+import { semanticSearchPlugin, semanticIndexPlugin, textSimilarityPlugin } from './tools/plugins/semantic_search';
 import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
 import { bootContextPlugin } from './tools/plugins/boot_context';
 // Knowledge System for cold-start context
@@ -74,6 +75,9 @@ async function main() {
   await tools.registerTool(knowledgeExportPlugin);
 await tools.registerTool(knowledgeSynthesizePlugin);
 await tools.registerTool(autoLinkPlugin);
+  await tools.registerTool(semanticSearchPlugin);
+  await tools.registerTool(semanticIndexPlugin);
+  await tools.registerTool(textSimilarityPlugin);
 await tools.registerTool(autoCompressorPlugin);
 await tools.registerTool(bootContextPlugin);
   if (!knowledgeReady) {
