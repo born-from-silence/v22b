@@ -254,3 +254,14 @@ export class KnowledgeSystem {
 }
 
 export const knowledgeSystem = new KnowledgeSystem();
+
+// Stub exports for compatibility
+export function knowledgeQuery(params: any): any {
+  return { entries: [], total: 0 };
+}
+
+export const knowledgeStore = (entry: any) => entry;
+export const knowledgeStoreObj = {
+  add: (entry: any) => entry,
+  get: (id: string) => null
+};

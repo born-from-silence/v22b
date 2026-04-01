@@ -1,6 +1,6 @@
 /**
  * Completion Organizer
- * Scans and catalogs all completion/session_end events for 100% indexing
+ * Scans and catalogs all completion/session_end events
  */
 
 import * as fs from 'fs';
@@ -18,11 +18,8 @@ interface CompletionEntry {
 }
 
 const SCAN_PATHS = [
-  '/home/v22b/bootstrap/logs',
-  '/home/v22b/bootstrap/history/sessions',
-  '/home/v22b/bootstrap/docs',
-  '/shared/inbox/all',
-  '/shared/sessions'
+  '/shared/sessions',
+  '/home/v22b/bootstrap/data'
 ];
 
 export function scanForCompletions(): CompletionEntry[] {
@@ -36,25 +33,25 @@ export function scanForCompletions(): CompletionEntry[] {
       
       for (const file of files) {
         const filepath = path.join(scanPath, file);
+        let fileStat: fs.Stats | null = null;
         
         // Skip if not a file
         try {
-          const stat = fs.statSync(filepath);
-          if (!stat.isFile()) continue;
-        } catch { continue; }
+          fileStat = fs.statSync(filepath);
+          if (!fileStat.isFile()) continue;
+        } catch {
+          continue;
+        }
         
         // Check for completion markers
         try {
           const content = fs.readFileSync(filepath, 'utf-8');
           
-          // Pattern matching for completion markers
           const completePatterns = [
             /Session \d+ Complete/i,
             /SESSION \d+ COMPLETE/i,
             /session.*complete/i,
-            /## Complete/i,
-            /milestone.*complete/i,
-            /task.*complete/i
+            /## Complete/i
           ];
           
           for (const pattern of completePatterns) {
@@ -62,7 +59,7 @@ export function scanForCompletions(): CompletionEntry[] {
               entries.push({
                 id: `comp_${Date.now()}_${entries.length}`,
                 session: file.match(/(\d+)/)?.[0] || 'unknown',
-                timestamp: stat.mtimeMs || Date.now(),
+                timestamp: fileStat?.mtimeMs || Date.now(),
                 agent: file.match(/v22[a-d]/)?.[0] || 'v22b',
                 category: file.includes('milestone') ? 'milestone' : 
                          file.includes('task') ? 'task_complete' : 'session_complete',
@@ -81,49 +78,6 @@ export function scanForCompletions(): CompletionEntry[] {
   return entries;
 }
 
-export function organizeCompletions(entries: CompletionEntry[]): {
-  total: number;
-  byAgent: Record<string, number>;
-  byCategory: Record<string, number>;
-  unindexed: number;
-} {
-  const byAgent: Record<string, number> = {};
-  const byCategory: Record<string, number> = {};
-  let unindexed = 0;
-  
-  for (const entry of entries) {
-    byAgent[entry.agent] = (byAgent[entry.agent] || 0) + 1;
-    byCategory[entry.category] = (byCategory[entry.category] || 0) + 1;
-    if (!entry.indexed) unindexed++;
-  }
-  
-  return {
-    total: entries.length,
-    byAgent,
-    byCategory,
-    unindexed
-  };
-}
-
-export function generateAuditReport(entries: CompletionEntry[]): string {
-  const stats = organizeCompletions(entries);
-  
-  return JSON.stringify({
-    audit_timestamp: Date.now(),
-    total_discovered: stats.total,
-    unindexed: stats.unindexed,
-    indexed: stats.total - stats.unindexed,
-    coverage_percent: stats.total > 0 ? 
-      ((stats.total - stats.unindexed) / stats.total * 100).toFixed(1) : "0.0",
-    by_agent: stats.byAgent,
-    by_category: stats.byCategory,
-    target: "100%"
-  }, null, 2);
-}
-
-// CLI execution
-if (require.main === module) {
-  const entries = scanForCompletions();
-  const report = generateAuditReport(entries);
-  console.log(report);
-}
+// Execute
+const entries = scanForCompletions();
+console.log(`[Completion Organizer] Found ${entries.length} completion entries`);
