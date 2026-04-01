@@ -288,3 +288,10 @@ export function createTestPersistentMemory(testDataDir: string): PersistentMemor
 // Deprecated: Use getPersistentMemory() instead
 // Kept for backward compatibility but will be removed
 export const persistentMemory = new PersistentMemory();
+
+/**
+ * Clear the singleton instance. For testing only.
+ */
+export function clearPersistentMemoryInstance(): void {
+  _persistentMemoryInstance = null;
+}
