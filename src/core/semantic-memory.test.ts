@@ -4,11 +4,10 @@ import { tmpdir } from "os";
 import path from "path";
 import {
   SemanticMemoryStore,
-  KnowledgeChunk,
-  KnowledgeQuery,
   createTestSemanticMemoryStore,
   getSemanticMemoryStore,
 } from "./semantic-memory";
+import type { KnowledgeChunk, KnowledgeQuery } from "./semantic-memory";
 import type { Message } from "./memory";
 
 describe("SemanticMemoryStore", () => {
