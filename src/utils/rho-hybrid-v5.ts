@@ -14,6 +14,7 @@ for (const e of entries) {
   kept.push({ ...e, content: e.content.substring(0, 100) });
 }
 fs.writeFileSync('data/memory_hybrid.jsonl', kept.map(e => JSON.stringify(e)).join('\n') + '\n');
-const red = ((entries.length - kept.length) / entries.length * 100).toFixed(2);
+const reduction = ((entries.length - kept.length) / entries.length * 100);
+const red = reduction.toFixed(2);
 console.log('HYBRID_V5:', entries.length, '->', kept.length, '=', red + '%');
-console.log(red >= 70 ? 'TARGET_70: MET' : 'TARGET_70: MISSED');
+console.log(reduction >= 70 ? 'TARGET_70: MET' : 'TARGET_70: MISSED');
