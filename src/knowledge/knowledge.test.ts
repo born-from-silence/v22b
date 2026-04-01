@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { KnowledgeSystem } from "./index";
+import { KnowledgeSystem, clearKnowledgeCache } from "./index";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -16,6 +16,7 @@ describe("KnowledgeSystem", () => {
   });
 
   afterEach(async () => {
+  clearKnowledgeCache();
     await fs.rm(testDir, { recursive: true, force: true }).catch(() => {});
   });
 

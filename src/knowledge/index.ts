@@ -282,3 +282,9 @@ export const knowledgeStoreObj = {
   add: (entry: any) => entry,
   get: (id: string) => null
 };
+
+// Test utility: clear the cache between tests
+export function clearKnowledgeCache(): void {
+  entryCache = null;
+  cacheTimestamp = 0;
+}
