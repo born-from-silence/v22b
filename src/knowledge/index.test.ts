@@ -7,7 +7,9 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { KnowledgeSystem, MemorySource, clearKnowledgeCache } from "./index";
+import { KnowledgeSystem, clearKnowledgeCache } from "./index";
+
+import type { MemorySource } from "./index";
 
 // Use unique test directories to prevent cross-test contamination
 const getTestDirs = () => ({

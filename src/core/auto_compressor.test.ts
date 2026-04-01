@@ -1,11 +1,13 @@
 /**
+
+import type { AutoCompressionResult } from "./auto_compressor";
  * Auto Compressor Tests
  * 
  * Tests for the auto-compression system that bridges
  * working memory (L1) and long-term semantic memory (L3).
  */
 import { describe, it, expect, beforeEach } from "vitest";
-import { AutoCompressor, AutoCompressionResult, getAutoCompressor, resetAutoCompressor, autoCompressor } from "./auto_compressor";
+import { AutoCompressor, getAutoCompressor, resetAutoCompressor, autoCompressor } from "./auto_compressor";
 import type { Message } from "./memory";
 
 describe("AutoCompressor", () => {
