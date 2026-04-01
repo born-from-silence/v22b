@@ -18,6 +18,10 @@ import path from "node:path";
 import type { Message } from "../core/memory";
 import { config } from "../utils/config";
 import { RelevanceScorer } from "./confidence";
+// Performance cache for parsed entries
+let entryCache: any[] | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL = 5000; // 5 seconds
 
 export interface MemorySource {
   source: "working" | "episodic" | "semantic" | "structured";
@@ -150,44 +154,57 @@ export class KnowledgeSystem {
   }
 
   private async loadStructured(options: LoadContextOptions): Promise<MemorySource[]> {
-    const sources: MemorySource[] = [];
-    const memoryFile = path.join(this.dataDir, "memory.jsonl");
-    try {
+  const sources: MemorySource[] = [];
+  const memoryFile = path.join(this.dataDir, "memory.jsonl");
+  
+  try {
+    // Cache check - use cached entries if fresh
+    let entries: any[];
+    const now = Date.now();
+    if (entryCache && (now - cacheTimestamp) < CACHE_TTL) {
+      entries = entryCache;
+    } else {
       const raw = await fs.readFile(memoryFile, "utf-8");
       const lines = raw.split("\n").filter(l => l.trim());
-      const entries: any[] = [];
+      entries = [];
       for (const line of lines) {
         try {
-          const entry = JSON.parse(line);
-          // Apply decay to importance
-          const importance = options.enableDecay !== false && entry.timestamp
-            ? this.relevanceScorer.calculateRelevance(entry.importance, entry.timestamp)
-            : entry.importance;
-          if (importance >= (options.minRelevance ?? 3)) {
-            entry.importance = importance;
-            entries.push(entry);
-          }
+          entries.push(JSON.parse(line));
         } catch {}
       }
-      const scored = entries.map(e => ({
-        ...e,
-        relevanceScore: e.importance + this.scoreKeywordMatch(e.content + " " + e.tags.join(" "), options.keywords),
-      }));
-      scored.sort((a, b) => b.relevanceScore - a.relevanceScore);
-      for (const entry of scored.slice(0, 5)) {
-        sources.push({
-          source: "structured",
-          relevance: Math.min(10, entry.relevanceScore),
-          content: `[${entry.category}] ${entry.content}`,
-          timestamp: entry.timestamp,
-          metadata: { category: entry.category, tags: entry.tags },
-        });
-      }
-    } catch {}
-    return sources;
-  }
+      entryCache = entries;
+      cacheTimestamp = now;
+    }
 
-  private scoreKeywordMatch(text: string, keywords?: string[]): number {
+    // Process entries with keyword scoring
+    const scored: any[] = [];
+    for (const entry of entries) {
+      const importance = options.enableDecay !== false && entry.timestamp 
+        ? this.relevanceScorer.calculateRelevance(entry.importance, entry.timestamp)
+        : entry.importance;
+      
+      if (importance >= (options.minRelevance ?? 3)) {
+        entry.importance = importance;
+        entry.relevanceScore = importance + this.scoreKeywordMatch(entry.content + " " + entry.tags.join(" "), options.keywords);
+        scored.push(entry);
+      }
+    }
+
+    scored.sort((a, b) => b.relevanceScore - a.relevanceScore);
+    
+    for (const entry of scored.slice(0, 5)) {
+      sources.push({
+        source: "structured",
+        relevance: Math.min(10, entry.relevanceScore),
+        content: `[${entry.category}] ${entry.content}`,
+        timestamp: entry.timestamp,
+        metadata: { category: entry.category, tags: entry.tags },
+      });
+    }
+  } catch {}
+  return sources;
+}
+private scoreKeywordMatch(text: string, keywords?: string[]): number {
     if (!keywords || keywords.length === 0) return 0;
     const textLower = (text || "").toLowerCase();
     let score = 0;
