@@ -367,10 +367,28 @@ export const semanticIndexPlugin: ToolPlugin = {
     await service.loadIndex();
     
     // Collect documents from knowledge base
-    const documents: Array<{ id: string; content: string }> = [];
-    
-    // Would load from: episodic sessions, semantic chunks, structured entries
-    // For now, provide implementation framework
+      const documents: Array<{ id: string; content: string }> = [];
+
+      // IMPLEMENTATION: Load from structured knowledge
+      try {
+        const kgDir = path.join(config.SHARED_DIR, "memory", "knowledge");
+        const files = await fs.readdir(kgDir).catch(() => [] as string[]);
+        
+        for (const file of files) {
+          if (!file.startsWith("kg-")) continue;
+          try {
+            const entry = JSON.parse(await fs.readFile(path.join(kgDir, file), "utf-8"));
+            if (entry.content && entry.content.length >= 20 && entry.category !== "test") {
+              documents.push({
+                id: entry.id || file,
+                content: [entry.content.substring(0, 500), ...(entry.tags || [])].join(" ")
+              });
+            }
+          } catch {}
+        }
+      } catch (err) {
+        console.error("[semantic_index] Error:", err);
+      }
     
     if (dry_run) {
       return `Dry run: Would index ${documents.length} documents from ${source} source`;
