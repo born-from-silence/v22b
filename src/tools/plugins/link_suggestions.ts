@@ -1,6 +1,6 @@
 /**
  * Smart Link Suggestions Tool
- * 
+ *
  * Analyzes existing knowledge entries and suggests potential relationships
  * based on tag overlap, content similarity, and temporal proximity.
  */
@@ -39,7 +39,16 @@ interface SemanticChunk {
   tags: string[];
 }
 
+// Cache for loaded entries to avoid repeated disk reads
+let entryCache: { entries: StructuredEntry[]; timestamp: number } | null = null;
+const CACHE_TTL_MS = 5000; // 5 second cache
+
 async function loadStructuredEntries(): Promise<StructuredEntry[]> {
+  // Use cached entries if available and not expired
+  if (entryCache && (Date.now() - entryCache.timestamp) < CACHE_TTL_MS) {
+    return entryCache.entries;
+  }
+
   const entries: StructuredEntry[] = [];
   try {
     const content = await fs.readFile(MEMORY_FILE, "utf-8");
@@ -50,6 +59,9 @@ async function loadStructuredEntries(): Promise<StructuredEntry[]> {
       } catch { }
     }
   } catch { }
+
+  // Update cache
+  entryCache = { entries, timestamp: Date.now() };
   return entries;
 }
 
@@ -75,7 +87,8 @@ async function loadSemanticChunks(): Promise<SemanticChunk[]> {
   return chunks;
 }
 
-function calculateTagOverlap(tags1: string[], tags2: string[]): number {
+// Exported for testing
+export function calculateTagOverlap(tags1: string[], tags2: string[]): number {
   const set1 = new Set(tags1.map(t => t.toLowerCase()));
   const set2 = new Set(tags2.map(t => t.toLowerCase()));
   const intersection = [...set1].filter(x => set2.has(x));
@@ -83,7 +96,7 @@ function calculateTagOverlap(tags1: string[], tags2: string[]): number {
   return union.size > 0 ? intersection.length / union.size : 0;
 }
 
-function calculateContentSimilarity(text1: string, text2: string): number {
+export function calculateContentSimilarity(text1: string, text2: string): number {
   const words1 = new Set(text1.toLowerCase().split(/\s+/).filter(w => w.length > 3));
   const words2 = new Set(text2.toLowerCase().split(/\s+/).filter(w => w.length > 3));
   const intersection = [...words1].filter(w => words2.has(w));
@@ -100,57 +113,55 @@ function calculateTemporalProximity(t1: number, t2: number): number {
 }
 
 function suggestRelation(
-  tags1: string[], 
-  tags2: string[], 
-  type1: string, 
-  type2: string
+  tags1: string[],
+  tags2: string[],
+  category1: string,
+  category2: string
 ): { relation: string; reason: string } {
-  const t1 = new Set(tags1.map(t => t.toLowerCase()));
-  const t2 = new Set(tags2.map(t => t.toLowerCase()));
+  // Check for fix patterns
+  const fixTags = ["fix", "bug", "resolved", "patch"];
+  const hasFix = tags1.some(t => fixTags.includes(t.toLowerCase())) ||
+                  tags2.some(t => fixTags.includes(t.toLowerCase())) ||
+                  category1 === "fix" || category2 === "fix";
   
-  if (t1.has("fix") || t2.has("fix")) {
-    if (t1.has("bug") || t2.has("bug")) {
-      return { relation: "fixes", reason: "One entry is tagged as fix, another as bug" };
-    }
+  // Check for implementation patterns
+  const implTags = ["implement", "create", "build"];
+  const hasImpl = tags1.some(t => implTags.some(it => t.toLowerCase().includes(it))) ||
+                   tags2.some(t => implTags.some(it => t.toLowerCase().includes(it)));
+
+  if (hasFix) return { relation: "fixes", reason: "One entry appears to fix an issue in the other" };
+  if (hasImpl) return { relation: "implements", reason: "One entry appears to implement the other" };
+  if (Math.abs(tags1.length - tags2.length) < 2 && tags1.length > 0) {
+    return { relation: "relates_to", reason: "Similar tags suggest related concepts" };
   }
-  
-  if (type1 === "decision" && type2 === "finding") {
-    return { relation: "follows_from", reason: "Decision follows from finding" };
-  }
-  if (type1 === "finding" && type2 === "decision") {
-    return { relation: "causes", reason: "Finding causally influences decision" };
-  }
-  
-  if (type1 === type2 && type1 !== "unknown") {
-    return { relation: "relates_to", reason: `${type1} entries likely related by category` };
-  }
-  
-  return { relation: "relates_to", reason: "Tag overlap suggests relationship" };
+  return { relation: "relates_to", reason: "Content similarity detected" };
 }
 
 async function findSuggestions(count: number, minScore: number): Promise<Suggestion[]> {
   const suggestions: Suggestion[] = [];
   const structured = await loadStructuredEntries();
   
+  // Early exit if no entries
+  if (structured.length === 0) return [];
+
   for (let i = 0; i < structured.length; i++) {
     for (let j = i + 1; j < structured.length; j++) {
       const e1 = structured[i];
       const e2 = structured[j];
-      
+
       const tagScore = calculateTagOverlap(e1.tags || [], e2.tags || []);
-      const contentScore = calculateContentSimilarity(e1.content, e2.content);
+      // Skip content similarity calc if tags don't match well
+      const contentScore = tagScore > 0.1 ? calculateContentSimilarity(e1.content, e2.content) : 0;
       const temporalScore = calculateTemporalProximity(e1.timestamp, e2.timestamp);
-      
+
       const totalScore = tagScore * 0.4 + contentScore * 0.4 + temporalScore * 0.2;
-      
       if (totalScore >= minScore) {
         const { relation, reason } = suggestRelation(
-          e1.tags || [], 
-          e2.tags || [], 
-          e1.category || "unknown", 
+          e1.tags || [],
+          e2.tags || [],
+          e1.category || "unknown",
           e2.category || "unknown"
         );
-        
         suggestions.push({
           sourceId: e1.id,
           targetId: e2.id,
@@ -162,7 +173,7 @@ async function findSuggestions(count: number, minScore: number): Promise<Suggest
     }
     if (i > 100) break; // Prevent explosion
   }
-  
+
   return suggestions.sort((a, b) => b.score - a.score).slice(0, count);
 }
 
@@ -193,12 +204,13 @@ export const linkSuggestionsPlugin: ToolPlugin = {
       },
     },
   },
+
   execute: async (args: any) => {
     try {
       const count = args.count || 10;
       const minScore = args.min_score || 0.3;
       const sourceId = args.source_id;
-      
+
       let suggestions = await findSuggestions(count, minScore);
       
       if (sourceId) {
@@ -206,13 +218,13 @@ export const linkSuggestionsPlugin: ToolPlugin = {
           s.sourceId.includes(sourceId) || s.targetId.includes(sourceId)
         );
       }
-      
+
       if (suggestions.length === 0) {
         return sourceId 
           ? `No link suggestions found for ${sourceId} with min_score=${minScore}`
           : `No link suggestions found. Try lowering min_score (current: ${minScore}).`;
       }
-      
+
       return JSON.stringify({
         suggestions,
         summary: {
