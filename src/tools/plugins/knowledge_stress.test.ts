@@ -14,7 +14,7 @@ describe('knowledge_stress', () => {
 
   // Stress test: create many entries and verify performance
   // Note: This is disabled by default - uncomment to run
-  it.skip('stress test: 100 entries', async () => {
+  it('stress test: 100 entries', async () => {
     const entries = [];
     const start = performance.now();
     
