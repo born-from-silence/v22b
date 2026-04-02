@@ -4,3 +4,7 @@ data/
 history/
 logs/
 memory/
+
+# Session tracking (runtime state)
+identity/.last_session
+identity/current_session.txt
