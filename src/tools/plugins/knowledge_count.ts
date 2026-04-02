@@ -9,7 +9,7 @@ export const knowledgeCountPlugin = {
     properties: {},
     required: []
   },
-  execute: async () => {
+  execute: async (args: any) => {
     try {
       // Count structured entries
       const memoryPath = 'memory/memory.jsonl';
