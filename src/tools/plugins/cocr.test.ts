@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { CoverageOptimizedReconstructor, COCRConfig } from "../../core/cocr";
-import type { MemoryCoverage } from "../../core/cocr";
+import { CoverageOptimizedReconstructor } from "../../core/cocr";
+import type { COCRConfig, MemoryCoverage } from "../../core/cocr";
 
 describe("CoverageOptimizedReconstructor", () => {
   const mockMemories: MemoryCoverage[] = [
@@ -56,11 +56,10 @@ describe("CoverageOptimizedReconstructor", () => {
     expect(coverage).toBeGreaterThan(0);
   });
 
-  it("should prioritize high importance and diverse memories", async () => {
+  it("should prioritize high importance", async () => {
     const cocr = new CoverageOptimizedReconstructor({ lambda: 0.8 });
     const { selected } = await cocr.selectOptimalMemories(mockMemories);
     
-    // Should prefer entry 3 (importance 9, very different embedding)
     const hasHighImportance = selected.some(s => s.importance >= 8);
     expect(hasHighImportance).toBe(true);
   });

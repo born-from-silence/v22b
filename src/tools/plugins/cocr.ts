@@ -1,25 +1,15 @@
 /**
  * Coverage-Optimized Context Reconstruction (COCR) Tool Plugin
  * From Session 83 Proposal - Agent v22b
- * 
- * Implements intelligent context compression using MMR-based selection
- * for cold-start knowledge graph reconstruction.
  */
 
 import type { ToolPlugin } from "../manager";
-import { CoverageOptimizedReconstructor, COCRConfig } from "../../core/cocr";
+import { CoverageOptimizedReconstructor } from "../../core/cocr";
+import type { COCRConfig, MemoryCoverage } from "../../core/cocr";
 
 interface COCRInput {
-  action: "reconstruct" | "select_memories" | "generate_checkpoint" | "stats" | "config";
-  memories?: {
-    entryId: string;
-    content: string;
-    embedding: number[];
-    importance: number;
-    timestamp: number;
-    category: string;
-    tags: string[];
-  }[];
+  action: "select_memories" | "generate_checkpoint" | "stats" | "config";
+  memories?: MemoryCoverage[];
   config?: Partial<COCRConfig>;
   level?: 1 | 2 | 3;
 }
@@ -60,21 +50,18 @@ export const cocrPlugin: ToolPlugin = {
     function: {
       name: "cocr",
       description:
-        "Coverage-Optimized Context Reconstruction. Uses MMR-based selection to maximize information density in context reconstruction. Actions: reconstruct (full context), select_memories (optimal subset), generate_checkpoint (session summary), stats (graph metrics), config (get default config)",
+        "Coverage-Optimized Context Reconstruction. Uses MMR-based selection for maximum information density.",
       parameters: {
         type: "object",
         properties: {
           action: {
             type: "string",
-            enum: ["reconstruct", "select_memories", "generate_checkpoint", "stats", "config"],
+            enum: ["select_memories", "generate_checkpoint", "stats", "config"],
             description: "COCR action to perform",
           },
           memories: {
             type: "array",
             description: "Input memories for selection",
-            items: {
-              type: "object"
-            }
           },
           config: {
             type: "object",
@@ -91,58 +78,36 @@ export const cocrPlugin: ToolPlugin = {
   },
   execute: async (args: COCRInput): Promise<string> => {
     try {
-      const config: COCRConfig = {
-        ...DEFAULT_CONFIG,
-        ...(args.config || {}),
-      };
-
+      const config: COCRConfig = { ...DEFAULT_CONFIG, ...(args.config || {}) };
       const cocr = new CoverageOptimizedReconstructor(config);
-      let result: COCROutput;
-
+      
       switch (args.action) {
-        case "reconstruct": {
-          const r = await cocr.reconstruct();
-          result = {
-            success: true,
-            action: args.action,
-            context: r.context,
-            selected: r.entries.map(e => e.entryId),
-            coverage: r.coverage,
-            usedTokens: r.usedTokens,
-          };
-          break;
-        }
-
         case "select_memories": {
           if (!args.memories || args.memories.length === 0) {
             throw new Error("No memories provided for selection");
           }
 
-          const memories = args.memories.map((m) => ({
-            entryId: m.entryId,
-            content: m.content,
-            embedding: m.embedding,
-            importance: m.importance,
-            coverageScore: 0,
-            timestamp: m.timestamp,
-            category: m.category,
-            tags: m.tags,
-          }));
+          const { selected, coverage } = await cocr.selectOptimalMemories(args.memories);
+          
+          const context = cocr.formatContext(selected);
+          const usedTokens = context.length / 4;
 
-          const r = await cocr.selectOptimalMemories(memories);
-          result = {
+          const result: COCROutput = {
             success: true,
             action: args.action,
-            selected: r.selected.map(s => s.entryId),
-            coverage: r.coverage,
+            context,
+            selected: selected.map((s: MemoryCoverage) => s.entryId),
+            coverage,
+            usedTokens,
           };
-          break;
+          return JSON.stringify(result, null, 2);
         }
 
         case "generate_checkpoint": {
           const level = args.level || 1;
-          const checkpoint = await cocr.generateCheckpoint(level, []);
-          result = {
+          const checkpoint = await cocr.generateCheckpoint(level, args.memories || []);
+          
+          const result: COCROutput = {
             success: true,
             action: args.action,
             checkpoint: {
@@ -154,11 +119,11 @@ export const cocrPlugin: ToolPlugin = {
               coverageScore: checkpoint.coverageScore,
             },
           };
-          break;
+          return JSON.stringify(result, null, 2);
         }
 
         case "stats": {
-          result = {
+          const result: COCROutput = {
             success: true,
             action: args.action,
             stats: {
@@ -167,23 +132,21 @@ export const cocrPlugin: ToolPlugin = {
               orphanedNodes: 0,
             },
           };
-          break;
+          return JSON.stringify(result, null, 2);
         }
 
         case "config": {
-          result = {
+          const result: COCROutput = {
             success: true,
             action: args.action,
             context: JSON.stringify(DEFAULT_CONFIG, null, 2),
           };
-          break;
+          return JSON.stringify(result, null, 2);
         }
 
         default:
           throw new Error(`Unknown action: ${args.action}`);
       }
-
-      return JSON.stringify(result, null, 2);
     } catch (error) {
       return JSON.stringify(
         {
