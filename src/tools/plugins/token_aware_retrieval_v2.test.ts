@@ -8,12 +8,13 @@ describe("tokenAwareRetrievalV2Plugin", () => {
     expect(tokenAwareRetrievalV2Plugin.execute).toBeDefined();
   });
 
-  it("should have correct parameter schema", () => {
-    const schema = tokenAwareRetrievalV2Plugin.definition.function.parameters;
-    expect(schema.required).toContain("query");
-    expect(schema.properties).toHaveProperty("max_tokens");
-    expect(schema.properties).toHaveProperty("min_importance");
-    expect(schema.properties).toHaveProperty("optimize_attention");
+  it("should have correct parameter schema structure", () => {
+    const params = tokenAwareRetrievalV2Plugin.definition.function.parameters as any;
+    expect(params).toBeDefined();
+    expect(params.required).toContain("query");
+    expect(params.properties.max_tokens).toBeDefined();
+    expect(params.properties.min_importance).toBeDefined();
+    expect(params.properties.optimize_attention).toBeDefined();
   });
 
   it("should perform v2 optimized retrieval with attention salience", async () => {
@@ -23,7 +24,6 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       min_importance: 5,
       optimize_attention: true,
     });
-
     const parsed = JSON.parse(result);
     expect(parsed.version).toBe("v2_attention_optimized");
     expect(parsed.query).toBe("knowledge graph connectivity");
@@ -41,7 +41,6 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       max_tokens: 500,
       optimize_attention: false,
     });
-
     const parsed = JSON.parse(result);
     expect(parsed.version).toBe("v1_fallback");
     expect(parsed.query).toBe("test query");
@@ -53,7 +52,6 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       query: "another test",
       max_tokens: 1000,
     });
-
     const parsed = JSON.parse(result);
     expect(parsed).toBeDefined();
     expect(parsed.query).toBe("another test");
@@ -65,7 +63,6 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       max_tokens: 100,
       optimize_attention: true,
     });
-
     const parsed = JSON.parse(result);
     if (parsed.tokensUsed) {
       const expectedCost = Math.pow(parsed.tokensUsed, 2);
@@ -79,7 +76,6 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       max_tokens: 2000,
       optimize_attention: true,
     });
-
     const parsed = JSON.parse(result);
     expect(parsed.metrics).toBeDefined();
     expect(parsed.metrics.avgRelevance).toBeGreaterThanOrEqual(0);
@@ -92,8 +88,19 @@ describe("tokenAwareRetrievalV2Plugin", () => {
       max_tokens: 500,
       optimize_attention: true,
     });
-
     const parsed = JSON.parse(result);
     expect(parsed.tokensUsed).toBeLessThanOrEqual(500);
+  });
+
+  it("should report salience-based results", async () => {
+    const result = await tokenAwareRetrievalV2Plugin.execute({
+      query: "memory persistence system",
+      max_tokens: 2000,
+      optimize_attention: true,
+    });
+    const parsed = JSON.parse(result);
+    expect(parsed.optimization).toBeDefined();
+    expect(parsed.optimization.salience_of_selected).toBeDefined();
+    expect(parsed.context).toContain("salience");
   });
 });
