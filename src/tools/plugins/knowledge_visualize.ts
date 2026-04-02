@@ -1,10 +1,9 @@
 /**
  * Knowledge Visualization Tool
- * 
+ *
  * Exports the knowledge graph to various formats for analysis and visualization.
  * Primary output: DOT format for Graphviz rendering.
- * Reads from local structured memory (data/memory.jsonl, data/knowledge_links.json)
- * with fallback to shared semantic memory.
+ * Enhanced to count both formal links AND tag-based links for accurate orphan detection.
  */
 import type { ToolPlugin } from "../manager";
 import fs from "node:fs/promises";
@@ -74,8 +73,8 @@ async function loadGraphData(): Promise<GraphData> {
         });
       } catch { /* skip malformed lines */ }
     }
-    
-    // Load links
+
+    // Load formal links
     try {
       const linkRaw = await fs.readFile(KNOWLEDGE_LINKS_FILE, "utf-8");
       const linkData = JSON.parse(linkRaw);
@@ -85,7 +84,7 @@ async function loadGraphData(): Promise<GraphData> {
         }
       }
     } catch { /* no links file */ }
-    
+
     // If we have local data, return it
     if (nodes.size > 0) {
       return { nodes, links };
@@ -155,7 +154,6 @@ function generateDotGraph(
     lines.push('    color=lightgrey;');
     lines.push('    fontsize=12;');
     lines.push('    fontname="Helvetica-Bold";');
-    
     for (const entry of entries) {
       const importance = entry.importance || 5;
       const color = importance >= 9 ? "#ff6b6b" : importance >= 7 ? "#ffd93d" : "#6bcf7f";
@@ -163,20 +161,17 @@ function generateDotGraph(
       const tooltip = `Tags: ${(entry.tags || []).join(", ")}\\nImportance: ${importance}`;
       lines.push(`      "${entry.id}" [label="${label}", fillcolor="${color}", tooltip="${tooltip}"];`);
     }
-    
     lines.push("  }");
     lines.push("");
   }
 
   // Generate edges
   for (const link of links) {
-    // Only include edges where both nodes exist and pass filters
     if (!nodes.has(link.sourceId) || !nodes.has(link.targetId)) continue;
     const source = nodes.get(link.sourceId)!;
     const target = nodes.get(link.targetId)!;
     if (source.importance < minImportance || target.importance < minImportance) continue;
     if (category && source.type !== category && target.type !== category) continue;
-    
     const style = REL_STYLES[link.relation] || { color: "#999", style: "solid" };
     const penWidth = Math.max(1, (link.strength || 5) / 2);
     const tooltip = link.description || `${link.relation} (${link.strength}/10)`;
@@ -196,6 +191,20 @@ function generateSummary(
   lines.push("");
   lines.push(`Total nodes: ${nodes.size}`);
   lines.push(`Total relationships: ${links.length}`);
+
+  // Extract tag-based links for accurate orphan counting
+  const tagLinks: { sourceId: string; targetId: string; relation: string }[] = [];
+  for (const entry of nodes.values()) {
+    for (const tag of entry.tags || []) {
+      if (tag.startsWith("link:")) {
+        const parts = tag.split(":");
+        if (parts.length >= 3) {
+          tagLinks.push({ sourceId: entry.id, targetId: parts[1], relation: parts[2] });
+        }
+      }
+    }
+  }
+  lines.push(`Tag-based relationships: ${tagLinks.length}`);
   lines.push("");
 
   // Stats by type
@@ -204,7 +213,6 @@ function generateSummary(
     const type = entry.type || "unknown";
     byType.set(type, (byType.get(type) || 0) + 1);
   }
-
   lines.push("Nodes by category:");
   for (const [type, count] of [...byType.entries()].sort((a, b) => b[1] - a[1])) {
     lines.push(`  ${type}: ${count}`);
@@ -216,7 +224,6 @@ function generateSummary(
   for (const link of links) {
     byRelation.set(link.relation, (byRelation.get(link.relation) || 0) + 1);
   }
-
   lines.push("Relationships by type:");
   for (const [rel, count] of [...byRelation.entries()].sort((a, b) => b[1] - a[1])) {
     lines.push(`  ${rel}: ${count}`);
@@ -228,16 +235,22 @@ function generateSummary(
   lines.push(`High importance nodes (>= 8): ${highImportance}`);
   lines.push("");
 
-  // Most connected nodes
+  // Most connected nodes (including tag links)
   const connectionCounts = new Map<string, number>();
   for (const link of links) {
     connectionCounts.set(link.sourceId, (connectionCounts.get(link.sourceId) || 0) + 1);
     connectionCounts.set(link.targetId, (connectionCounts.get(link.targetId) || 0) + 1);
   }
+  for (const tagLink of tagLinks) {
+    connectionCounts.set(tagLink.sourceId, (connectionCounts.get(tagLink.sourceId) || 0) + 1);
+    if (nodes.has(tagLink.targetId)) {
+      connectionCounts.set(tagLink.targetId, (connectionCounts.get(tagLink.targetId) || 0) + 1);
+    }
+  }
+
   const topConnected = [...connectionCounts.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
-
   if (topConnected.length > 0) {
     lines.push("Most connected nodes:");
     for (const [id, count] of topConnected) {
@@ -247,13 +260,20 @@ function generateSummary(
     }
   }
 
-  // Orphaned nodes
+  // Orphaned nodes - NOW counting both formal AND tag links
   const connectedIds = new Set<string>();
   for (const link of links) {
     connectedIds.add(link.sourceId);
     connectedIds.add(link.targetId);
   }
-  
+  // Also count tag-based connections
+  for (const tagLink of tagLinks) {
+    connectedIds.add(tagLink.sourceId);
+    if (nodes.has(tagLink.targetId)) {
+      connectedIds.add(tagLink.targetId);
+    }
+  }
+
   const orphaned = [...nodes.keys()].filter(id => !connectedIds.has(id));
   lines.push("");
   lines.push(`Orphaned nodes (no links): ${orphaned.length}`);
@@ -266,7 +286,7 @@ export const knowledgeVisualizePlugin: ToolPlugin = {
     type: "function",
     function: {
       name: "knowledge_visualize",
-      description: "Export the knowledge graph to various formats for visualization and analysis. Supports DOT format for Graphviz, JSON for raw data access, and text summary.",
+      description: "Export the knowledge graph to various formats for visualization and analysis. Supports DOT format for Graphviz, JSON for raw data access, and text summary. ENHANCED: Now counts both formal links AND tag-based links for accurate orphan detection.",
       parameters: {
         type: "object",
         properties: {
@@ -295,40 +315,52 @@ export const knowledgeVisualizePlugin: ToolPlugin = {
   },
   execute: async (args: any): Promise<string> => {
     try {
-      const format = args.format || "summary";
-      const minImportance = args.min_importance || 1;
-      const category = args.category;
+      const format = args?.format || "summary";
+      const outputPath = args?.output_path;
+      const minImportance = args?.min_importance || 1;
+      const category = args?.category;
 
-      // Load graph data
-      const { nodes: allNodes, links: allLinks } = await loadGraphData();
+      const { nodes, links } = await loadGraphData();
 
-      let result: string;
-      
+      if (nodes.size === 0) {
+        return "Error: No knowledge data found. Try storing some knowledge first.";
+      }
+
+      let output: string;
+
       switch (format) {
         case "dot":
-          result = generateDotGraph(allNodes, allLinks, minImportance, category);
+          output = generateDotGraph(nodes, links, minImportance, category);
           break;
-        case "json": {
-          const nodeData = [...allNodes.values()];
-          const data = { nodes: nodeData, links: allLinks, meta: { timestamp: Date.now() } };
-          result = JSON.stringify(data, null, 2);
+        case "json":
+          output = JSON.stringify({
+            nodes: [...nodes.values()],
+            links,
+            meta: {
+              totalNodes: nodes.size,
+              totalLinks: links.length,
+              generatedAt: new Date().toISOString(),
+            },
+          }, null, 2);
           break;
-        }
         case "summary":
         default:
-          result = generateSummary(allNodes, allLinks);
+          output = generateSummary(nodes, links);
           break;
       }
 
-      // Optionally write to file
-      if (args.output_path) {
-        await fs.writeFile(args.output_path, result, "utf-8");
-        return `Exported to ${args.output_path}\n\n${result.slice(0, 500)}...`;
+      if (outputPath) {
+        try {
+          await fs.writeFile(outputPath, output, "utf-8");
+          return `Exported to ${outputPath}`;
+        } catch (e: any) {
+          return `Error writing file: ${e.message}\n\n${output}`;
+        }
       }
 
-      return result;
-    } catch (error) {
-      return `Error: ${error instanceof Error ? error.message : String(error)}`;
+      return output;
+    } catch (e: any) {
+      return `Error generating visualization: ${e.message}`;
     }
   },
 };
