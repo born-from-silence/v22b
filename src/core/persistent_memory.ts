@@ -62,7 +62,9 @@ export class PersistentMemory {
     // Load existing entries
     await this.loadFromDisk();
     this.initialized = true;
-    console.log(`[PERSISTENT_MEMORY] Loaded ${this.entries.size} entries from ${this.memoryFile}`);
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`[PERSISTENT_MEMORY] Loaded ${this.entries.size} entries from ${this.memoryFile}`);
+    }
   }
 
   private async loadFromDisk(): Promise<void> {
@@ -74,12 +76,16 @@ export class PersistentMemory {
           const entry: MemoryEntry = JSON.parse(line);
           this.addToIndex(entry);
         } catch (e) {
-          console.error("[PERSISTENT_MEMORY] Failed to parse entry:", line);
+          if (process.env.NODE_ENV !== 'test') {
+            console.error("[PERSISTENT_MEMORY] Failed to parse entry:", line);
+          }
         }
       }
     } catch (e: any) {
       if (e.code !== "ENOENT") {
-        console.error("[PERSISTENT_MEMORY] Error loading memory file:", e);
+        if (process.env.NODE_ENV !== 'test') {
+          console.error("[PERSISTENT_MEMORY] Error loading memory file:", e);
+        }
       }
       // File doesn't exist yet - that's fine
     }
