@@ -36,7 +36,9 @@ export class AutoDiscovery {
     // Load processed sessions state
     await this.loadState();
     this.initialized = true;
-    console.log(`[AUTO_DISCOVERY] Initialized, ${this.processedSessions.size} sessions already processed`);
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`[AUTO_DISCOVERY] Initialized, ${this.processedSessions.size} sessions already processed`);
+    }
   }
 
   private async loadState(): Promise<void> {
@@ -57,7 +59,9 @@ export class AutoDiscovery {
         JSON.stringify({ processedSessions: Array.from(this.processedSessions) }, null, 2)
       );
     } catch (err) {
-      console.error("[AUTO_DISCOVERY] Failed to save state:", err);
+      if (process.env.NODE_ENV !== 'test') {
+          console.error("[AUTO_DISCOVERY] Failed to save state:", err);
+        }
     }
   }
 
@@ -84,7 +88,9 @@ export class AutoDiscovery {
     const sessions = await sessionArchiveIntegration.listArchivedSessions();
     const newSessions = sessions.filter(s => !this.processedSessions.has(s.id));
 
-    console.log(`[AUTO_DISCOVERY] Scanned ${sessions.length} sessions, found ${newSessions.length} new`);
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`[AUTO_DISCOVERY] Scanned ${sessions.length} sessions, found ${newSessions.length} new`);
+    }
 
     // Process each new session from other agents
     for (const session of newSessions.slice(0, 5)) { // Process up to 5 at a time
@@ -122,7 +128,9 @@ export class AutoDiscovery {
             try {
               const knowledgeId = await this.promoter.promoteEntry(entry);
               if (knowledgeId) {
-                console.log(`[AUTO_DISCOVERY] Promoted to knowledge graph: ${item.content.slice(0, 60)}...`);
+                if (process.env.NODE_ENV !== 'test') {
+              console.log(`[AUTO_DISCOVERY] Promoted to knowledge graph: ${item.content.slice(0, 60)}...`);
+            }
                 promoted++;
               }
             } catch (e) {
