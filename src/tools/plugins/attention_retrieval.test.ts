@@ -111,7 +111,7 @@ describe("Attention-Based Retrieval", () => {
         getGraphNode: vi.fn().mockResolvedValue({ links: [] }),
       };
 
-      const structAttn = await calculateStructuralAttention(entries, mockKS);
+      const structAttn = await calculateStructuralAttention(entries);
       
       // Milestones get 1.2x boost, findings 1.1x, decisions 1.05x
       expect(structAttn.get("m1")).toBeGreaterThan(structAttn.get("f1") || 0);

@@ -7,7 +7,7 @@
  */
 
 // M-dimensional embedding vector
-interface EmbeddingVector {
+export interface EmbeddingVector {
   id: string;
   values: Float32Array;
   metadata: {
@@ -18,7 +18,7 @@ interface EmbeddingVector {
 }
 
 // Quantized representation
-interface QuantizedVector {
+export interface QuantizedVector {
   id: string;
   // Instead of full 32-bit floats, store:
   // 1. Codebook index (8 or 16 bits)

@@ -23,6 +23,7 @@ interface RLState {
 
 // RL Memory Entry with features
 interface RLMemoryEntry {
+  values: Float32Array;
   id: string;
   content: string;
   importance: number;
@@ -224,7 +225,7 @@ export class RetrievalEnvironment {
 
     this.state = {
       query,
-      queryEmbedding: candidates[0]?.embedding || Array(64).fill(0),
+      queryEmbedding: candidates[0]?.values || Array(64).fill(0),
       candidates,
       selected: [],
       remainingBudget: maxTokens,
