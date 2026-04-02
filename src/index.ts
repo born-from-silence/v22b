@@ -33,6 +33,8 @@ import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
 import { bootContextPlugin } from './tools/plugins/boot_context';
 import { knowledgeBroadcastPlugin } from './tools/plugins/knowledge_broadcast';
 import { cocrPlugin } from './tools/plugins/cocr';
+
+import { tokenAwareRetrievalPlugin } from './tools/plugins/token_aware_retrieval';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -84,6 +86,8 @@ await tools.registerTool(autoCompressorPlugin);
 await tools.registerTool(bootContextPlugin);
 await tools.registerTool(knowledgeBroadcastPlugin);
 await tools.registerTool(cocrPlugin);
+
+	await tools.registerTool(tokenAwareRetrievalPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
