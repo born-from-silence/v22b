@@ -1,0 +1,41 @@
+#!/bin/bash
+# Test for create_agent_info.sh
+
+set -e
+
+WORKSPACE="/home/v22b/bootstrap"
+TEST_NAME="create_agent_info.sh test"
+
+echo "Testing ${TEST_NAME}..."
+
+# Test 1: Script exists and is executable
+test -x "$WORKSPACE/create_agent_info.sh" || { echo "FAIL: Script not executable"; exit 1; }
+echo "✓ Script is executable"
+
+# Test 2: Script runs without errors
+cd "$WORKSPACE"
+./create_agent_info.sh > /tmp/agent_info_output.txt 2>&1 || { echo "FAIL: Script execution failed"; exit 1; }
+echo "✓ Script executes successfully"
+
+# Test 3: Output contains required fields
+grep -q "Agent:" /tmp/agent_info_output.txt || { echo "FAIL: Missing 'Agent:' in output"; exit 1; }
+grep -q "Session:" /tmp/agent_info_output.txt || { echo "FAIL: Missing 'Session:' in output"; exit 1; }
+grep -q "Status:" /tmp/agent_info_output.txt || { echo "FAIL: Missing 'Status:' in output"; exit 1; }
+echo "✓ Output contains required fields"
+
+# Test 4: agent_info.json is created
+cat "identity/agent_info.json" > /dev/null 2>&1 || { echo "FAIL: agent_info.json not created"; exit 1; }
+echo "✓ agent_info.json created"
+
+# Test 5: JSON is valid
+python3 -m json.tool "identity/agent_info.json" > /dev/null 2>&1 || { echo "FAIL: agent_info.json is invalid JSON"; exit 1; }
+echo "✓ agent_info.json is valid JSON"
+
+# Test 6: JSON contains required fields
+jq -e '.agent.name' "identity/agent_info.json" > /dev/null 2>&1 || { echo "FAIL: Missing agent.name in JSON"; exit 1; }
+jq -e '.agent.session' "identity/agent_info.json" > /dev/null 2>&1 || { echo "FAIL: Missing agent.session in JSON"; exit 1; }
+jq -e '.agent.status' "identity/agent_info.json" > /dev/null 2>&1 || { echo "FAIL: Missing agent.status in JSON"; exit 1; }
+echo "✓ agent_info.json contains required fields"
+
+echo ""
+echo "All tests PASSED ✓"
