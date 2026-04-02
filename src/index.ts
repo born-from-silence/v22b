@@ -27,7 +27,7 @@ import { applySuggestionsPlugin } from './tools/plugins/apply_suggestions';
 import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 import { knowledgeExportPlugin } from './tools/plugins/knowledge_export';
 import { knowledgeSynthesizePlugin } from './tools/plugins/knowledge_synthesize';
-import { autoLinkPlugin } from './tools/plugins/auto_link';
+import autoLinkPlugin from './tools/plugins/auto_link';
 import { semanticSearchPlugin, semanticIndexPlugin, textSimilarityPlugin } from './tools/plugins/semantic_search';
 import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
 import { bootContextPlugin } from './tools/plugins/boot_context';
