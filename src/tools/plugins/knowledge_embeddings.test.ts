@@ -9,7 +9,7 @@ describe("knowledgeEmbeddingsPlugin", () => {
   });
 
   it("should have correct parameter schema", () => {
-    const params = knowledgeEmbeddingsPlugin.definition.function.parameters;
+    const params = knowledgeEmbeddingsPlugin.definition.function.parameters as { type: string; properties: Record<string, unknown> };
     expect(params.type).toBe("object");
     expect(params.properties).toHaveProperty("action");
     expect(params.properties).toHaveProperty("queryId");

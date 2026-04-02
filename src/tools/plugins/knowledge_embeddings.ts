@@ -278,7 +278,7 @@ function findSimilar(
 async function saveEmbeddings(embeddings: Map<string, number[]>): Promise<void> {
   const data = {
     timestamp: Date.now(),
-    dimension: embeddings.size > 0 ? embeddings.values().next().value.length : DEFAULT_DIMENSION,
+    dimension: embeddings.size > 0 ? (embeddings.values().next().value?.length || DEFAULT_DIMENSION) : DEFAULT_DIMENSION,
     count: embeddings.size,
     embeddings: Object.fromEntries(embeddings),
   };
