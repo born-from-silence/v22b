@@ -38,6 +38,7 @@ import { tokenAwareRetrievalPlugin } from './tools/plugins/token_aware_retrieval
 import { tokenAwareRetrievalV2Plugin } from './tools/plugins/token_aware_retrieval_v2';
 import { episodicReplayPlugin } from './tools/plugins/episodic_replay';
 import { knowledgeEmbeddingsPlugin } from './tools/plugins/knowledge_embeddings';
+import { crdtKnowledgePlugin } from './tools/plugins/crdt_knowledge';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -94,6 +95,7 @@ await tools.registerTool(cocrPlugin);
 await tools.registerTool(tokenAwareRetrievalV2Plugin);
 await tools.registerTool(episodicReplayPlugin);
 await tools.registerTool(knowledgeEmbeddingsPlugin);
+  await tools.registerTool(crdtKnowledgePlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
