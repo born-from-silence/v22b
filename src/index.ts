@@ -35,6 +35,7 @@ import { knowledgeBroadcastPlugin } from './tools/plugins/knowledge_broadcast';
 import { cocrPlugin } from './tools/plugins/cocr';
 
 import { tokenAwareRetrievalPlugin } from './tools/plugins/token_aware_retrieval';
+import { tokenAwareRetrievalV2Plugin } from './tools/plugins/token_aware_retrieval_v2';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -88,6 +89,7 @@ await tools.registerTool(knowledgeBroadcastPlugin);
 await tools.registerTool(cocrPlugin);
 
 	await tools.registerTool(tokenAwareRetrievalPlugin);
+await tools.registerTool(tokenAwareRetrievalV2Plugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
