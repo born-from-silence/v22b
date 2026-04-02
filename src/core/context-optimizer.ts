@@ -233,8 +233,10 @@ async function offloadFragment(fragment: ContextFragment): Promise<void> {
       tags: ['context-offload', fragment.category, 'auto']
     });
   } catch (err) {
-    console.error('[CONTEXT-OPTIMIZER] Failed to offload:', err);
-  }
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[CONTEXT-OPTIMIZER] Failed to offload:', err);
+      }
+    }
 }
 
 /**
