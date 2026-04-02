@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { QuantizedVector } from "../tools/plugins/quantization_compression";
-import type { QuantizedVector } from "../../tools/plugins/quantization_compression";
+import type { QuantizedVector } from "./quantization_compression";
 import {
   QuantizationEncoder,
   ProductQuantization,

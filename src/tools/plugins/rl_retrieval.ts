@@ -219,13 +219,14 @@ export class RetrievalEnvironment {
         crossAttentionSum: crossSum,
         structuralScore: structAttn,
         used: false,
+      values: new Float32Array(64).map(() => Math.random() - 0.5),
         stepSelected: null,
       });
     }
 
     this.state = {
       query,
-      queryEmbedding: candidates[0]?.values || Array(64).fill(0),
+      queryEmbedding: candidates[0] ? Array.from(candidates[0].values || []) : Array(64).fill(0) || Array(64).fill(0),
       candidates,
       selected: [],
       remainingBudget: maxTokens,
