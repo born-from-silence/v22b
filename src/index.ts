@@ -32,6 +32,7 @@ import { semanticSearchPlugin, semanticIndexPlugin, textSimilarityPlugin } from 
 import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
 import { bootContextPlugin } from './tools/plugins/boot_context';
 import { knowledgeBroadcastPlugin } from './tools/plugins/knowledge_broadcast';
+import { cocrPlugin } from './tools/plugins/cocr';
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -82,6 +83,7 @@ await tools.registerTool(autoLinkPlugin);
 await tools.registerTool(autoCompressorPlugin);
 await tools.registerTool(bootContextPlugin);
 await tools.registerTool(knowledgeBroadcastPlugin);
+await tools.registerTool(cocrPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
