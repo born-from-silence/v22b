@@ -123,7 +123,9 @@ export class SemanticMemoryStore {
       }
     }
     await this.saveIndex();
-    console.log(`[SEMANTIC-MEMORY] Rebuilt index: ${this.chunkMetadata.size} chunks`);
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`[SEMANTIC-MEMORY] Rebuilt index: ${this.chunkMetadata.size} chunks`);
+    }
   }
 
   private async loadIndex(): Promise<void> {
