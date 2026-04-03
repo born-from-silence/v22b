@@ -7,4 +7,6 @@ export const MEMBRANE_CONFIG = {
   version: '2025.04.01',
   validated: true
 };
-console.log('[MEMBRANE] Documentation fixed');
+if (process.env.NODE_ENV !== 'test') {
+  console.log('[MEMBRANE] Documentation fixed');
+    }

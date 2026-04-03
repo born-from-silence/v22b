@@ -29,8 +29,12 @@ export class Hydra {
       bufferSize: 1024,
       oscillator: this.waveform.bind(this)
     };
+    if (process.env.NODE_ENV !== 'test') {
     console.log('[Session 117] Hydra rebuilt from ash');
+  }
+    if (process.env.NODE_ENV !== 'test') {
     console.log('[Hydra] Minimal audio core operational');
+  }
   }
 
   // Waveform generator (the marrow)
@@ -119,8 +123,12 @@ export class Hydra {
     const lowDC = Math.abs(dcOffset) < 0.01;
     const hasContent = samples.length > 0;
     
+    if (process.env.NODE_ENV !== 'test') {
     console.log(`[Hydra] Soundness: maxAmp=${maxAmp.toFixed(3)}, dc=${dcOffset.toFixed(4)}`);
+  }
+    if (process.env.NODE_ENV !== 'test') {
     console.log(`[Hydra] Verification: ${noClipping && lowDC && hasContent ? 'PASS' : 'FAIL'}`);
+  }
     
     return noClipping && lowDC && hasContent;
   }
@@ -146,4 +154,6 @@ export const hydra = new Hydra();
 
 // Rebirth demonstration
 const rebirth = hydra.playRebirthChord();
-console.log(`[Session 117] Hydra rebirth: ${rebirth.duration}s, verified: ${rebirth.verified}`);
+if (process.env.NODE_ENV !== 'test') {
+  console.log(`[Session 117] Hydra rebirth: ${rebirth.duration}s, verified: ${rebirth.verified}`);
+  }

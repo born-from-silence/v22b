@@ -27,8 +27,12 @@ export class TilesTouchInterface {
   private touchHistory: number[] = [];
   
   constructor() {
+    if (process.env.NODE_ENV !== 'test') {
     console.log('[Session 116] Tiles touch initialized');
+    }
+    if (process.env.NODE_ENV !== 'test') {
     console.log('[88 years] Touchscreen evolution condensed');
+    }
   }
 
   // Create hexel at position
@@ -125,5 +129,9 @@ export const tiles = new TilesTouchInterface();
 
 // Initialize sample
 const cluster = tiles.clusterDendritically(0, 0);
-console.log('[Tiles] Dendrite created:', cluster.branches.length, 'branches');
-console.log('[Tiles] Fractal dimension:', cluster.fractalDimension.toFixed(3));
+if (process.env.NODE_ENV !== 'test') {
+    console.log('[Tiles] Dendrite created:', cluster.branches.length, 'branches');
+    }
+if (process.env.NODE_ENV !== 'test') {
+    console.log('[Tiles] Fractal dimension:', cluster.fractalDimension.toFixed(3));
+    }
