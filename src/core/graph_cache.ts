@@ -73,7 +73,9 @@ export class GraphCache {
       }
     });
     
-    console.log(`[GraphCache] Loaded ${cached} high-degree nodes (≥${this.highDegreeThreshold})`);
+    if (process.env.NODE_ENV !== 'test') {
+      console.log(`[GraphCache] Loaded ${cached} high-degree nodes (≥${this.highDegreeThreshold})`);
+    }
   }
   
   getNode(nodeId: string): NodeCache | undefined {
@@ -145,7 +147,11 @@ export function benchmarkCache(): number {
 }
 
 // Execute loading
-console.log('[Session 60] Graph cache loading...');
+if (process.env.NODE_ENV !== 'test') {
+  console.log('[Session 60] Graph cache loading...');
+}
 const cache = getGraphCache();
 const stats = cache.getStats();
-console.log(`[Session 60] Cache stats:`, stats);
+if (process.env.NODE_ENV !== 'test') {
+  console.log(`[Session 60] Cache stats:`, stats);
+}
