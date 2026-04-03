@@ -44,6 +44,7 @@ import { crdtKnowledgePlugin } from './tools/plugins/crdt_knowledge';
 import { identityPlugin } from './tools/plugins/identity';
 import { autoArchiverPlugin } from "./tools/plugins/auto_archiver";
 import { integrationTestPlugin } from "./tools/plugins/integration_test";
+import consolidateKnowledgePlugin from "./tools/plugins/consolidate_knowledge";
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -106,6 +107,7 @@ await tools.registerTool(knowledgeEmbeddingsPlugin);
   await tools.registerTool(identityPlugin);
 await tools.registerTool(autoArchiverPlugin);
 await tools.registerTool(integrationTestPlugin);
+await tools.registerTool(consolidateKnowledgePlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
