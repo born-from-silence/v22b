@@ -17,6 +17,7 @@ import { sessionListPlugin } from "./tools/plugins/session_list";
 
 import { knowledgeQueryPlugin, knowledgeStatsPlugin } from "./tools/plugins/knowledge";
 import { knowledgeStorePlugin } from './tools/plugins/knowledge_store';
+import { validateKnowledgePlugin } from './tools/plugins/validate_knowledge';
 import { knowledgeUpdatePlugin } from './tools/plugins/knowledge_update';
 import { knowledgeDeletePlugin } from './tools/plugins/knowledge_delete';
 import { knowledgeCleanupPlugin } from './tools/plugins/knowledge_cleanup';
@@ -72,6 +73,7 @@ async function main() {
   const knowledgeReady = await tools.registerTool(knowledgeQueryPlugin);
   await tools.registerTool(knowledgeStatsPlugin);
   await tools.registerTool(knowledgeStorePlugin);
+await tools.registerTool(validateKnowledgePlugin);
   await tools.registerTool(knowledgeUpdatePlugin);
   await tools.registerTool(knowledgeDeletePlugin);
   await tools.registerTool(knowledgeCleanupPlugin);
