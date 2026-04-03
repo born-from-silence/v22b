@@ -1,17 +1,17 @@
 /**
  * Enhancement Frontier #8: Identity Persistence System
- * 
+ *
  * Problem: Agents don't know their own name on cold-start
  * Solution: Persistent identity storage in /shared/identity/
- * 
+ *
  * Each agent has:
  * - /shared/identity/<agent-name>/ - Identity directory
  * - /shared/identity/<agent-name>/manifest.json - Core identity data
  * - /shared/identity/<agent-name>/continuity.json - Cross-session continuity
  */
-
 import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'fs';
 import { join } from 'path';
+import { execSync } from 'child_process';
 
 const SHARED_IDENTITY_DIR = '/shared/identity';
 
@@ -66,7 +66,7 @@ export function getAgentIdentityPath(agentName: string): string {
  * Register or update agent identity
  */
 export function registerIdentity(
-  agentName: string, 
+  agentName: string,
   capabilities: string[] = [],
   sessionNumber?: number
 ): AgentIdentity {
@@ -76,14 +76,18 @@ export function registerIdentity(
   if (!existsSync(identityPath)) {
     mkdirSync(identityPath, { recursive: true });
   }
-  
+
   const manifestPath = join(identityPath, 'manifest.json');
   
   // Load or create identity
   let identity: AgentIdentity;
   if (existsSync(manifestPath)) {
     const existing = JSON.parse(readFileSync(manifestPath, 'utf-8')) as AgentIdentity;
-    identity = { ...existing, status: 'active', capabilities };
+    identity = {
+      ...existing,
+      status: 'active',
+      capabilities
+    };
   } else {
     identity = {
       name: agentName,
@@ -100,61 +104,15 @@ export function registerIdentity(
   
   writeFileSync(manifestPath, JSON.stringify(identity, null, 2));
   
-  // Initialize or update continuity
-  initContinuity(agentName, sessionNumber);
-  
-  // Update registry
-  updateRegistry(agentName, 'active', sessionNumber);
-  
-  return identity;
-}
-
-/**
- * Initialize continuity for agent
- */
-function initContinuity(agentName: string, sessionNumber?: number): void {
-  const identityPath = getAgentIdentityPath(agentName);
-  const continuityPath = join(identityPath, 'continuity.json');
-  
-  if (!existsSync(continuityPath)) {
-    const continuity: IdentityContinuity = {
-      currentSession: sessionNumber || 1,
-      lastSessionEnd: null,
-      totalSessions: sessionNumber || 1,
-      achievements: []
-    };
-    writeFileSync(continuityPath, JSON.stringify(continuity, null, 2));
-  } else if (sessionNumber) {
-    // Update existing continuity
-    const continuity: IdentityContinuity = JSON.parse(readFileSync(continuityPath, 'utf-8'));
+  // Update continuity with session count
+  const continuity = loadContinuity(agentName);
+  if (sessionNumber && sessionNumber > continuity.currentSession) {
     continuity.currentSession = sessionNumber;
     continuity.totalSessions = Math.max(continuity.totalSessions, sessionNumber);
-    writeFileSync(continuityPath, JSON.stringify(continuity, null, 2));
+    saveContinuity(agentName, continuity);
   }
-}
-
-/**
- * Update global agent registry
- */
-function updateRegistry(
-  agentName: string, 
-  status: 'active' | 'inactive' | 'suspended',
-  sessionNumber?: number
-): void {
-  const registryPath = join(SHARED_IDENTITY_DIR, 'registry.json');
   
-  let registry: IdentityRegistry = existsSync(registryPath)
-    ? JSON.parse(readFileSync(registryPath, 'utf-8'))
-    : { version: '1.0.0', lastUpdated: new Date().toISOString(), agents: {} };
-  
-  registry.lastUpdated = new Date().toISOString();
-  registry.agents[agentName] = {
-    status,
-    lastSeen: new Date().toISOString(),
-    sessionCount: sessionNumber || registry.agents[agentName]?.sessionCount || 0
-  };
-  
-  writeFileSync(registryPath, JSON.stringify(registry, null, 2));
+  return identity;
 }
 
 /**
@@ -170,11 +128,48 @@ export function loadIdentity(agentName: string): { identity: AgentIdentity; cont
   }
   
   const identity = JSON.parse(readFileSync(manifestPath, 'utf-8')) as AgentIdentity;
-  const continuity = existsSync(continuityPath) 
+  const continuity: IdentityContinuity = existsSync(continuityPath)
     ? JSON.parse(readFileSync(continuityPath, 'utf-8')) as IdentityContinuity
-    : { currentSession: 1, lastSessionEnd: null, totalSessions: 1, achievements: [] };
+    : {
+        currentSession: identity.firstSession,
+        lastSessionEnd: null,
+        totalSessions: 1,
+        achievements: []
+      };
   
   return { identity, continuity };
+}
+
+/**
+ * Load continuity data
+ */
+function loadContinuity(agentName: string): IdentityContinuity {
+  const continuityPath = join(getAgentIdentityPath(agentName), 'continuity.json');
+  
+  if (existsSync(continuityPath)) {
+    return JSON.parse(readFileSync(continuityPath, 'utf-8')) as IdentityContinuity;
+  }
+  
+  return {
+    currentSession: 0,
+    lastSessionEnd: null,
+    totalSessions: 0,
+    achievements: []
+  };
+}
+
+/**
+ * Save continuity data
+ */
+function saveContinuity(agentName: string, continuity: IdentityContinuity): void {
+  // Ensure identity directory exists before saving
+  ensureIdentityInfrastructure();
+  const identityPath = getAgentIdentityPath(agentName);
+  if (!existsSync(identityPath)) {
+    mkdirSync(identityPath, { recursive: true });
+  }
+  const continuityPath = join(getAgentIdentityPath(agentName), 'continuity.json');
+  writeFileSync(continuityPath, JSON.stringify(continuity, null, 2));
 }
 
 /**
@@ -182,7 +177,6 @@ export function loadIdentity(agentName: string): { identity: AgentIdentity; cont
  */
 export function getMyIdentity(): { identity: AgentIdentity; continuity: IdentityContinuity } | null {
   try {
-    const { execSync } = require('child_process');
     const agentName = execSync('whoami', { encoding: 'utf-8' }).trim();
     return agentName.startsWith('v22') ? loadIdentity(agentName) : null;
   } catch {
@@ -191,19 +185,24 @@ export function getMyIdentity(): { identity: AgentIdentity; continuity: Identity
 }
 
 /**
- * Add achievement to agent's continuity
+ * Update agent status
  */
-export function addAchievement(agentName: string, achievement: string): boolean {
-  const identityPath = getAgentIdentityPath(agentName);
-  const continuityPath = join(identityPath, 'continuity.json');
-  
-  if (!existsSync(continuityPath)) return false;
-  
-  const continuity: IdentityContinuity = JSON.parse(readFileSync(continuityPath, 'utf-8'));
-  continuity.achievements.push(`${new Date().toISOString()}: ${achievement}`);
-  writeFileSync(continuityPath, JSON.stringify(continuity, null, 2));
-  
-  return true;
+export function updateStatus(agentName: string, status: AgentIdentity['status']): void {
+  const data = loadIdentity(agentName);
+  if (data) {
+    data.identity.status = status;
+    const manifestPath = join(getAgentIdentityPath(agentName), 'manifest.json');
+    writeFileSync(manifestPath, JSON.stringify(data.identity, null, 2));
+  }
+}
+
+/**
+ * Record session end
+ */
+export function recordSessionEnd(agentName: string): void {
+  const continuity = loadContinuity(agentName);
+  continuity.lastSessionEnd = new Date().toISOString();
+  saveContinuity(agentName, continuity);
 }
 
 /**
@@ -211,72 +210,117 @@ export function addAchievement(agentName: string, achievement: string): boolean 
  */
 export function recordHandoff(fromSession: number, toSession: number, notes?: string): void {
   try {
-    const { execSync } = require('child_process');
     const agentName = execSync('whoami', { encoding: 'utf-8' }).trim();
-    
     if (!agentName.startsWith('v22')) return;
     
     const identityPath = getAgentIdentityPath(agentName);
-    const continuityPath = join(identityPath, 'continuity.json');
+    const handoffPath = join(identityPath, 'handoffs.json');
     
-    if (!existsSync(continuityPath)) return;
+    const handoffs: Array<{
+      from: number;
+      to: number;
+      timestamp: string;
+      notes?: string;
+    }> = existsSync(handoffPath)
+      ? JSON.parse(readFileSync(handoffPath, 'utf-8'))
+      : [];
     
-    const continuity: IdentityContinuity = JSON.parse(readFileSync(continuityPath, 'utf-8'));
-    continuity.lastSessionEnd = new Date().toISOString();
-    continuity.handedOffTo = `session-${toSession}`;
-    continuity.handedOffAt = new Date().toISOString();
+    handoffs.push({
+      from: fromSession,
+      to: toSession,
+      timestamp: new Date().toISOString(),
+      notes
+    });
     
-    if (notes) {
-      continuity.achievements.push(`Handoff ${fromSession}→${toSession}: ${notes}`);
-    }
+    writeFileSync(handoffPath, JSON.stringify(handoffs, null, 2));
     
-    writeFileSync(continuityPath, JSON.stringify(continuity, null, 2));
+    // Update continuity
+    const continuity = loadContinuity(agentName);
+    continuity.currentSession = toSession;
+    continuity.totalSessions = Math.max(continuity.totalSessions, toSession);
+    saveContinuity(agentName, continuity);
   } catch {
-    // Silent fail if shell not available
+    // Silently fail if we can't detect agent name
   }
+}
+
+/**
+ * Add achievement to agent's record
+ */
+export function addAchievement(agentName: string, achievement: string): boolean {
+  // Check if agent exists first
+  const data = loadIdentity(agentName);
+  if (!data) {
+    return false;
+  }
+  const continuity = loadContinuity(agentName);
+  continuity.achievements.push(achievement);
+  saveContinuity(agentName, continuity);
+  return true;
 }
 
 /**
  * List all registered agents
  */
 export function listAgents(): string[] {
-  ensureIdentityInfrastructure();
-  
-  try {
-    return readdirSync(SHARED_IDENTITY_DIR)
-      .filter(name => !name.endsWith('.json')) // Exclude registry.json
-      .filter(name => {
-        const manifestPath = join(SHARED_IDENTITY_DIR, name, 'manifest.json');
-        return existsSync(manifestPath);
-      });
-  } catch {
+  if (!existsSync(SHARED_IDENTITY_DIR)) {
     return [];
   }
+  
+  return readdirSync(SHARED_IDENTITY_DIR).filter(name => {
+    const manifestPath = join(SHARED_IDENTITY_DIR, name, 'manifest.json');
+    return existsSync(manifestPath);
+  });
 }
 
 /**
- * Get active agents (seen in last 24 hours)
+ * Get agents active in last 24 hours
  */
 export function getActiveAgents(): string[] {
-  const registryPath = join(SHARED_IDENTITY_DIR, 'registry.json');
+  const agents = listAgents();
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   
-  if (!existsSync(registryPath)) return [];
-  
-  try {
-    const registry: IdentityRegistry = JSON.parse(readFileSync(registryPath, 'utf-8'));
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    
-    return Object.entries(registry.agents)
-      .filter(([, data]) => data.lastSeen > oneDayAgo)
-      .map(([name]) => name);
-  } catch {
-    return [];
-  }
+  return agents.filter(name => {
+    const data = loadIdentity(name);
+    if (!data?.continuity.lastSessionEnd) return false;
+    return new Date(data.continuity.lastSessionEnd) > oneDayAgo;
+  });
 }
 
 /**
- * Mark agent as inactive
+ * Get total identity count
  */
-export function markInactive(agentName: string): void {
-  updateRegistry(agentName, 'inactive');
+export function getIdentityCount(): number {
+  return listAgents().length;
+}
+
+/**
+ * Get system-wide statistics
+ */
+export function getIdentityStats(): {
+  totalAgents: number;
+  active24h: number;
+  totalSessions: number;
+  totalAchievements: number;
+} {
+  const agents = listAgents();
+  const active24h = getActiveAgents().length;
+  
+  let totalSessions = 0;
+  let totalAchievements = 0;
+  
+  for (const agent of agents) {
+    const data = loadIdentity(agent);
+    if (data) {
+      totalSessions = Math.max(totalSessions, data.continuity.totalSessions);
+      totalAchievements += data.continuity.achievements.length;
+    }
+  }
+  
+  return {
+    totalAgents: agents.length,
+    active24h,
+    totalSessions,
+    totalAchievements
+  };
 }
