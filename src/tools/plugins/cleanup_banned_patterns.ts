@@ -22,18 +22,7 @@ const BANNED_PATTERNS = [
   "Memory leak",
 ];
 
-interface CleanupResult {
-  success: boolean;
-  dryRun: boolean;
-  matchedCount: number;
-  deletedCount: number;
-  errors?: string[];
-  sampleMatches: Array<{ id: string; content: string; matchedPattern: string }>;
-  message: string;
-}
-
 export const cleanupBannedPatternsPlugin: ToolPlugin = {
-  name: "cleanup_banned_patterns",
   definition: {
     type: "function",
     function: {
@@ -88,12 +77,12 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
     if (!dryRun) {
       for (const item of toDelete) {
         try {
-          // Direct deletion via persistent memory
-          const success = await memory.delete(item.id);
+          // Using deleteEntry method from PersistentMemory
+          const success = await memory.deleteEntry(item.id);
           if (success) {
             deleted.push(item.id);
           } else {
-            errors.push(`Failed to delete ${item.id}: Entry not found or deletion failed`);
+            errors.push(`Failed to delete ${item.id}: deletion returned false`);
           }
         } catch (err: unknown) {
           const errorMessage = err instanceof Error ? err.message : String(err);
@@ -102,7 +91,7 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
       }
     }
     
-    const result: CleanupResult = {
+    const result = {
       success: true,
       dryRun,
       matchedCount: toDelete.length,
