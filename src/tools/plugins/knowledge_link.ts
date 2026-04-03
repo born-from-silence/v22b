@@ -1,5 +1,5 @@
 import type { ToolPlugin } from "../manager";
-import { getPersistentMemory, persistentMemory } from "../../core/persistent_memory";
+import { getPersistentMemory } from "../../core/persistent_memory";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { config } from "../../utils/config";
@@ -83,44 +83,45 @@ export const knowledgeLinkPlugin: ToolPlugin = {
       }
     }
   },
-  
+
   execute: async (args: any): Promise<string> => {
     const { action } = args;
-    
-    const persistentMemory = getPersistentMemory();
-    await persistentMemory.initialize();
+    const memory = getPersistentMemory();
+    await memory.initialize();
     
     switch (action) {
       case "link":
-        return handleLink(args);
+        return handleLink(args, memory);
       case "unlink":
-        return handleUnlink(args);
+        return handleUnlink(args, memory);
       case "get_related":
-        return handleGetRelated(args);
+        return handleGetRelated(args, memory);
       case "get_graph":
-        return handleGetGraph(args);
+        return handleGetGraph(args, memory);
       default:
         return `Error: Unknown action "${action}"`;
     }
   }
 };
 
-async function handleLink(args: any): Promise<string> {
+async function handleLink(args: any, persistentMemory: any): Promise<string> {
   const { sourceId, targetId, relation, strength = 5, description = "" } = args;
   
   if (!sourceId || !targetId) {
     return "Error: sourceId and targetId are required for linking";
   }
+  
   if (!relation) {
     return "Error: relation type is required for linking";
   }
+  
   if (sourceId === targetId) {
     return "Error: Cannot link a knowledge entry to itself";
   }
-  
+
   const allEntries = await persistentMemory.query({ limit: 10000 });
-  const sourceExists = allEntries.some(e => e.id === sourceId);
-  const targetExists = allEntries.some(e => e.id === targetId);
+  const sourceExists = allEntries.some((e: any) => e.id === sourceId);
+  const targetExists = allEntries.some((e: any) => e.id === targetId);
   
   if (!sourceExists) {
     return `Error: Source knowledge entry "${sourceId}" not found`;
@@ -128,9 +129,8 @@ async function handleLink(args: any): Promise<string> {
   if (!targetExists) {
     return `Error: Target knowledge entry "${targetId}" not found`;
   }
-  
+
   const links = await loadLinks();
-  
   const exists = links.some(l => 
     l.sourceId === sourceId && l.targetId === targetId && l.relation === relation
   );
@@ -138,7 +138,7 @@ async function handleLink(args: any): Promise<string> {
   if (exists) {
     return `Link already exists: ${sourceId} --${relation}--> ${targetId}`;
   }
-  
+
   const newLink: KnowledgeLink = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     sourceId,
@@ -156,13 +156,13 @@ async function handleLink(args: any): Promise<string> {
   return `Created link: ${sourceId.substr(0, 16)}... --${relation}--> ${targetId.substr(0, 16)}...\nStrength: ${strength}/10${relDesc}`;
 }
 
-async function handleUnlink(args: any): Promise<string> {
+async function handleUnlink(args: any, persistentMemory: any): Promise<string> {
   const { sourceId, targetId, relation } = args;
   
   if (!sourceId || !targetId) {
     return "Error: sourceId and targetId are required for unlinking";
   }
-  
+
   const links = await loadLinks();
   const initialCount = links.length;
   
@@ -170,32 +170,31 @@ async function handleUnlink(args: any): Promise<string> {
     if (relation) {
       return !(l.sourceId === sourceId && l.targetId === targetId && l.relation === relation);
     }
-    return !((l.sourceId === sourceId && l.targetId === targetId) || 
+    return !((l.sourceId === sourceId && l.targetId === targetId) ||
              (l.sourceId === targetId && l.targetId === sourceId));
   });
   
   await saveLinks(filtered);
-  
   const removed = initialCount - filtered.length;
+  
   return `Removed ${removed} link(s) between ${sourceId.substr(0, 16)}... and ${targetId.substr(0, 16)}...`;
 }
 
-async function handleGetRelated(args: any): Promise<string> {
+async function handleGetRelated(args: any, persistentMemory: any): Promise<string> {
   const { sourceId, relation } = args;
   
   if (!sourceId) {
     return "Error: sourceId is required";
   }
-  
+
   const allEntries = await persistentMemory.query({ limit: 10000 });
-  const entryMap = new Map(allEntries.map(e => [e.id, e]));
+  const entryMap = new Map(allEntries.map((e: any) => [e.id, e]));
   
   if (!entryMap.has(sourceId)) {
     return `Error: Knowledge entry "${sourceId}" not found`;
   }
-  
+
   const links = await loadLinks();
-  
   let related = links.filter(l => 
     (l.sourceId === sourceId || l.targetId === sourceId) &&
     (!relation || l.relation === relation)
@@ -204,7 +203,7 @@ async function handleGetRelated(args: any): Promise<string> {
   if (related.length === 0) {
     return `No related knowledge found for ${sourceId.substr(0, 16)}...`;
   }
-  
+
   const lines: string[] = [];
   lines.push(`Knowledge Graph: ${sourceId.substr(0, 16)}...`);
   lines.push(`Found ${related.length} relationship(s):\n`);
@@ -217,9 +216,9 @@ async function handleGetRelated(args: any): Promise<string> {
     
     if (otherEntry) {
       lines.push(`${direction} ${link.relation} ${direction} [${otherEntry.category}] ${otherEntry.content.substring(0, 60)}...`);
-      lines.push(`  ID: ${otherId.substr(0, 16)}... | Strength: ${link.strength}/10`);
+      lines.push(`   ID: ${otherId.substr(0, 16)}... | Strength: ${link.strength}/10`);
       if (link.description) {
-        lines.push(`  Note: ${link.description}`);
+        lines.push(`   Note: ${link.description}`);
       }
       lines.push("");
     }
@@ -228,26 +227,26 @@ async function handleGetRelated(args: any): Promise<string> {
   return lines.join("\n");
 }
 
-async function handleGetGraph(args: any): Promise<string> {
+async function handleGetGraph(args: any, persistentMemory: any): Promise<string> {
   const { sourceId, depth = 2 } = args;
   
   if (!sourceId) {
     return "Error: sourceId is required for graph traversal";
   }
-  
+
   const allEntries = await persistentMemory.query({ limit: 10000 });
-  const entryMap = new Map(allEntries.map(e => [e.id, e]));
+  const entryMap = new Map(allEntries.map((e: any) => [e.id, e]));
   const links = await loadLinks();
   
   if (!entryMap.has(sourceId)) {
     return `Error: Knowledge entry "${sourceId}" not found`;
   }
-  
+
   const visited = new Set<string>();
   const queue: Array<{ id: string; level: number }> = [{ id: sourceId, level: 0 }];
   const nodes: Array<{ id: string; entry: any; level: number }> = [];
   const edges: Array<{ from: string; to: string; relation: string }> = [];
-  
+
   while (queue.length > 0) {
     const current = queue.shift()!;
     
@@ -276,7 +275,7 @@ async function handleGetGraph(args: any): Promise<string> {
       }
     }
   }
-  
+
   const lines: string[] = [];
   lines.push(`Knowledge Graph (depth ${depth}): ${sourceId.substr(0, 16)}...`);
   lines.push(`Nodes: ${nodes.length}, Edges: ${edges.length}\n`);
@@ -294,7 +293,7 @@ async function handleGetGraph(args: any): Promise<string> {
       const label = i === 0 ? "CENTER" : `Level ${i}`;
       lines.push(`\n[${label}]`);
       for (const { entry } of levelNodes) {
-        lines.push(`  * [${entry.category}] ${entry.content.substring(0, 50)}... (importance: ${entry.importance})`);
+        lines.push(` * [${entry.category}] ${entry.content.substring(0, 50)}... (importance: ${entry.importance})`);
       }
     }
   }
@@ -304,7 +303,7 @@ async function handleGetGraph(args: any): Promise<string> {
     const from = nodes.find(n => n.id === edge.from)?.entry;
     const to = nodes.find(n => n.id === edge.to)?.entry;
     if (from && to) {
-      lines.push(`  ${from.category} --${edge.relation}--> ${to.category}`);
+      lines.push(` ${from.category} --${edge.relation}--> ${to.category}`);
     }
   }
   
