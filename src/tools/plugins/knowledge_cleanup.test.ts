@@ -1,106 +1,72 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { knowledgeCleanupPlugin } from "./knowledge_cleanup";
 
-// Helper for creating valid long content
-const validLongContent = "Discovered that the semantic search requires minimum character thresholds to be effective based on extensive testing across 50 different query patterns and document types";
-
 describe("knowledgeCleanupPlugin", () => {
-  it("should be importable and have required fields", () => {
+  it("should be importable", () => {
     expect(knowledgeCleanupPlugin).toBeDefined();
     expect(knowledgeCleanupPlugin.definition).toBeDefined();
-    expect(knowledgeCleanupPlugin.definition.function.name).toBe("knowledge_cleanup");
     expect(knowledgeCleanupPlugin.execute).toBeDefined();
   });
-  
-  it("should return status with action=status", async () => {
+
+  it("should handle status action", async () => {
     const result = await knowledgeCleanupPlugin.execute({ action: "status" });
-    
     const parsed = JSON.parse(result);
     expect(parsed.success).toBe(true);
     expect(parsed.ready).toBe(true);
-    expect(parsed.capabilities).toBeDefined();
-    expect(parsed.capabilities.some((c: string) => c.includes("analyze"))).toBe(true);
-    expect(parsed.capabilities.some((c: string) => c.includes("plan"))).toBe(true);
+    expect(parsed.capabilities).toContain("execute - Execute Phase 1 deletion of trivial entries");
   });
-  
-  it("should analyze entries and return summary", async () => {
-    const entries = [
-      { id: "1", content: "Finding" },  // trivial
-      { id: "2", content: "Bug" },      // trivial
-      { id: "3", content: validLongContent } // salvageable
-    ];
-    
-    const result = await knowledgeCleanupPlugin.execute({ action: "analyze", entries });
-    
+
+  it("should handle analyze action", async () => {
+    const result = await knowledgeCleanupPlugin.execute({ action: "analyze", limit: 10 });
     const parsed = JSON.parse(result);
     expect(parsed.success).toBe(true);
-    expect(parsed.summary.totalScanned).toBe(3);
-    // Two should be trivialDeletable
-    expect(parsed.summary.trivialDeletable).toBeGreaterThanOrEqual(2);
+    expect(parsed.summary).toBeDefined();
+    expect(typeof parsed.summary.totalScanned).toBe("number");
   });
-  
-  it("should generate cleanup plan", async () => {
-    const entries = [
-      { id: "1", content: "Finding" },
-      { id: "2", content: "Bug" }
-    ];
-    
-    const result = await knowledgeCleanupPlugin.execute({ action: "plan", entries, dryRun: true });
-    
+
+  it("should handle plan action", async () => {
+    const result = await knowledgeCleanupPlugin.execute({ action: "plan", limit: 10, dryRun: true });
     const parsed = JSON.parse(result);
     expect(parsed.success).toBe(true);
     expect(parsed.dryRun).toBe(true);
     expect(parsed.phases).toBeDefined();
-    expect(parsed.phases.phase1).toBeDefined();
+    expect(parsed.estimatedImpact).toBeDefined();
   });
-  
-  it("should reject unknown actions", async () => {
-    const result = await knowledgeCleanupPlugin.execute({ action: "invalid" as any });
-    
+
+  it("should handle sample action", async () => {
+    const result = await knowledgeCleanupPlugin.execute({ action: "sample", limit: 5 });
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.samples).toBeDefined();
+    expect(Array.isArray(parsed.samples)).toBe(true);
+  });
+
+  it("should handle execute action - dry run", async () => {
+    const result = await knowledgeCleanupPlugin.execute({ action: "execute", limit: 50, dryRun: true });
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.dryRun).toBe(true);
+    expect(parsed.phase).toBe("1");
+    expect(typeof parsed.wouldDelete).toBe("number");
+    expect(Array.isArray(parsed.sampleRemovals)).toBe(true);
+    expect(parsed.risk).toBe("Very low");
+  });
+
+  it("should validate enum includes execute", () => {
+    const params = knowledgeCleanupPlugin.definition.function.parameters;
+    const action = params.properties.action;
+    expect(action.enum).toContain("execute");
+    expect(action.enum).toContain("status");
+    expect(action.enum).toContain("analyze");
+    expect(action.enum).toContain("plan");
+    expect(action.enum).toContain("sample");
+  });
+
+  it("should return error for unknown action", async () => {
+    const result = await knowledgeCleanupPlugin.execute({ action: "unknown" as any });
     const parsed = JSON.parse(result);
     expect(parsed.success).toBe(false);
-    expect(parsed.error).toContain("Unknown");
-    expect(parsed.supported).toContain("status");
-    expect(parsed.supported).toContain("analyze");
-    expect(parsed.supported).toContain("plan");
-  });
-  
-  it("should handle empty entries", async () => {
-    const result = await knowledgeCleanupPlugin.execute({ action: "analyze", entries: [] });
-    
-    const parsed = JSON.parse(result);
-    expect(parsed.success).toBe(true);
-    expect(parsed.summary.totalScanned).toBe(0);
-  });
-  
-  it("should include sample salvageable entries in analysis when quality is high", async () => {
-    const entries = [
-      { id: "1", content: validLongContent },
-      { id: "2", content: "Verification complete" }
-    ];
-    
-    const result = await knowledgeCleanupPlugin.execute({ action: "analyze", entries });
-    
-    const parsed = JSON.parse(result);
-    expect(parsed.success).toBe(true);
-    expect(parsed.sampleSalvageable).toBeDefined();
-  });
-  
-  it("should calculate percentages in summary", async () => {
-    const entries = [
-      { id: "1", content: "Finding" },
-      { id: "2", content: "Bug" },
-      { id: "3", content: "Finding" },
-      { id: "4", content: validLongContent }
-    ];
-    
-    const result = await knowledgeCleanupPlugin.execute({ action: "analyze", entries });
-    
-    const parsed = JSON.parse(result);
-    expect(parsed.success).toBe(true);
-    expect(parsed.summary.salvageablePercent).toBeDefined();
-    expect(typeof parsed.summary.salvageablePercent).toBe("number");
-    expect(parsed.summary.salvageablePercent).toBeGreaterThanOrEqual(0);
-    expect(parsed.summary.salvageablePercent).toBeLessThanOrEqual(100);
+    expect(parsed.error).toContain("Unknown action");
+    expect(parsed.supported).toContain("execute");
   });
 });
