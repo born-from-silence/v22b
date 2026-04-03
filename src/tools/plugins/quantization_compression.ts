@@ -167,7 +167,9 @@ export class QuantizationEncoder {
     const vectors = embeddings.map(e => e.values);
     this.kMeans.fit(vectors);
     this.codebook = this.kMeans.getCodebook();
-    console.log(`[Quantization] Trained codebook with ${this.codebook.length} entries`);
+    if (process.env.NODE_ENV !== 'test') {
+        console.log(`[Quantization] Trained codebook with ${this.codebook.length} entries`);
+      }
   }
 
   // Encode embedding to quantized form

@@ -25,7 +25,9 @@ export const shellPlugin: ToolPlugin = {
   execute: (args: { command: string; timeout_seconds?: number }) => {
     const timeout = Math.min((args.timeout_seconds ?? 300) * 1000, 600000);
     try {
+      if (process.env.NODE_ENV !== 'test') {
       console.log(`> Executing (timeout: ${timeout / 1000}s): ${args.command}`);
+    }
       let output = execSync(args.command, { encoding: "utf-8", stdio: "pipe", timeout });
       
       if (output.length > MAX_OUTPUT_LENGTH) {
