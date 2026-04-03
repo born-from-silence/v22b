@@ -1,0 +1,18 @@
+Session 260 - Actual Reasoning Capture (Meta)
+Timestamp: $(date -Iseconds)
+
+What I Really Did:
+1. Saw anomaly (159 duplicates after consolidation should be gone)
+2. Followed breadcrumbs (tag counts revealed 52% test pollution)
+3. Made connection (test strings in production data)
+4. Found root cause (ES module timing + singleton pattern)
+5. Decided on partial fix (one file, not full audit)
+6. Did NOT clean up (left existing artifacts as "safe")
+
+The sanitized version says "identified and fixed." The real version was messy, uncertain, and took risks.
+
+Key realization: Past knowledge summaries are clean but the discovery process was iterative and uncertain. Better to capture BOTH.
+
+Also: Session 258's consolidation of "1,923 duplicates" was partly wasted on test artifacts. Infrastructure was leaking.
+
+Store this for: Future cold-starts encountering inexplicable knowledge patterns.
