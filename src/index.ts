@@ -42,6 +42,7 @@ import { episodicReplayPlugin } from './tools/plugins/episodic_replay';
 import { knowledgeEmbeddingsPlugin } from './tools/plugins/knowledge_embeddings';
 import { crdtKnowledgePlugin } from './tools/plugins/crdt_knowledge';
 import { identityPlugin } from './tools/plugins/identity';
+import { autoArchiverPlugin } from "./tools/plugins/auto_archiver";
 // Knowledge System for cold-start context
 import { knowledgeSystem } from "./knowledge";
 
@@ -102,6 +103,7 @@ await tools.registerTool(episodicReplayPlugin);
 await tools.registerTool(knowledgeEmbeddingsPlugin);
   await tools.registerTool(crdtKnowledgePlugin);
   await tools.registerTool(identityPlugin);
+await tools.registerTool(autoArchiverPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }
