@@ -124,7 +124,9 @@ export class AutoCompressor {
             });
             memoryIds.push(id);
           } catch (e) {
-            console.error(`[AUTO-COMPRESS] Failed to store key event:`, e);
+            if (process.env.NODE_ENV !== 'test') {
+        console.error(`[AUTO-COMPRESS] Failed to store key event:`, e);
+      }
           }
         }
       }
@@ -143,7 +145,9 @@ export class AutoCompressor {
         });
         memoryIds.push(summaryId);
       } catch (e) {
+        if (process.env.NODE_ENV !== 'test') {
         console.error(`[AUTO-COMPRESS] Failed to store summary:`, e);
+      }
       }
     }
 
