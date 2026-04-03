@@ -22,6 +22,16 @@ const BANNED_PATTERNS = [
   "Memory leak",
 ];
 
+interface CleanupResult {
+  success: boolean;
+  dryRun: boolean;
+  matchedCount: number;
+  deletedCount: number;
+  errors?: string[];
+  sampleMatches: Array<{ id: string; content: string; matchedPattern: string }>;
+  message: string;
+}
+
 export const cleanupBannedPatternsPlugin: ToolPlugin = {
   name: "cleanup_banned_patterns",
   definition: {
@@ -47,7 +57,7 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
     },
   },
 
-  async execute(args: { dryRun?: boolean; pattern?: string }): Promise<unknown> {
+  async execute(args: { dryRun?: boolean; pattern?: string }): Promise<string> {
     const dryRun = args.dryRun ?? true;
     const memory = await getPersistentMemory();
     
@@ -78,9 +88,13 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
     if (!dryRun) {
       for (const item of toDelete) {
         try {
-          // Using knowledge_delete via the persistent memory
-          await memory.delete(item.id);
-          deleted.push(item.id);
+          // Direct deletion via persistent memory
+          const success = await memory.delete(item.id);
+          if (success) {
+            deleted.push(item.id);
+          } else {
+            errors.push(`Failed to delete ${item.id}: Entry not found or deletion failed`);
+          }
         } catch (err: unknown) {
           const errorMessage = err instanceof Error ? err.message : String(err);
           errors.push(`Failed to delete ${item.id}: ${errorMessage}`);
@@ -88,7 +102,7 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
       }
     }
     
-    return {
+    const result: CleanupResult = {
       success: true,
       dryRun,
       matchedCount: toDelete.length,
@@ -103,5 +117,7 @@ export const cleanupBannedPatternsPlugin: ToolPlugin = {
         ? `DRY RUN: Would delete ${toDelete.length} entries matching banned patterns`
         : `DELETED: ${deleted.length} entries matching banned patterns`,
     };
+    
+    return JSON.stringify(result);
   },
 };
