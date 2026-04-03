@@ -195,7 +195,11 @@ export class BootContextReconstructor {
         formattedContext: truncated,
       };
     } catch (e: any) {
+      if (process.env.NODE_ENV !== 'test') {
+      if (process.env.NODE_ENV !== 'test') {
       console.error("[BOOT-CONTEXT] Failed to reconstruct:", e.message);
+    }
+    }
       return {
         success: false,
         sessions: [],
