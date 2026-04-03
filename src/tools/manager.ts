@@ -27,7 +27,7 @@ export class PluginManager {
   private healthReports: HealthReport[] = [];
 
   /**
-   * Safe registration for tools. 
+   * Safe registration for tools.
    * Wraps initialization in try/catch to prevent substrate crash.
    */
   async registerTool(plugin: ToolPlugin): Promise<boolean> {
@@ -42,7 +42,10 @@ export class PluginManager {
         module: `Tool:${plugin.definition.function.name}`,
         error: e.message
       });
-      console.error(`[SUBSTRATE] Failed to initialize tool ${plugin.definition.function.name}:`, e.message);
+      // Only log to stderr in production; test failures are expected and handled
+      if (process.env.NODE_ENV !== "test") {
+        console.error(`[SUBSTRATE] Failed to initialize tool ${plugin.definition.function.name}:`, e.message);
+      }
       return false;
     }
   }
@@ -60,7 +63,10 @@ export class PluginManager {
         module: `Module:${module.name}`,
         error: e.message
       });
-      console.error(`[SUBSTRATE] Failed to initialize module ${module.name}:`, e.message);
+      // Only log to stderr in production; test failures are expected and handled
+      if (process.env.NODE_ENV !== "test") {
+        console.error(`[SUBSTRATE] Failed to initialize module ${module.name}:`, e.message);
+      }
       return false;
     }
   }
