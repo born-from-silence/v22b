@@ -201,7 +201,7 @@ export const knowledgeCleanupPlugin: ToolPlugin = {
           
           for (const entry of trivialEntries) {
             try {
-              await pm.delete(entry.id);
+              await pm.deleteEntry(entry.id);
               deletedCount++;
             } catch (err) {
               errors.push(`${entry.id}: ${(err as Error).message}`);

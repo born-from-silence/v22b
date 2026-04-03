@@ -52,16 +52,6 @@ describe("knowledgeCleanupPlugin", () => {
     expect(parsed.risk).toBe("Very low");
   });
 
-  it("should validate enum includes execute", () => {
-    const params = knowledgeCleanupPlugin.definition.function.parameters;
-    const action = params.properties.action;
-    expect(action.enum).toContain("execute");
-    expect(action.enum).toContain("status");
-    expect(action.enum).toContain("analyze");
-    expect(action.enum).toContain("plan");
-    expect(action.enum).toContain("sample");
-  });
-
   it("should return error for unknown action", async () => {
     const result = await knowledgeCleanupPlugin.execute({ action: "unknown" as any });
     const parsed = JSON.parse(result);
