@@ -211,11 +211,11 @@ async function handleGetRelated(args: any, persistentMemory: any): Promise<strin
   for (const link of related.sort((a, b) => b.strength - a.strength)) {
     const isOutgoing = link.sourceId === sourceId;
     const otherId = isOutgoing ? link.targetId : link.sourceId;
-    const otherEntry = entryMap.get(otherId);
+    const otherEntry = entryMap.get(otherId) as { category?: string; content?: string } | undefined;
     const direction = isOutgoing ? "->" : "<-";
     
     if (otherEntry) {
-      lines.push(`${direction} ${link.relation} ${direction} [${otherEntry.category}] ${otherEntry.content.substring(0, 60)}...`);
+      lines.push(`${direction} ${link.relation} ${direction} [${otherEntry.category ?? "unknown"}] ${(otherEntry.content ?? "").substring(0, 60)}...`);
       lines.push(`   ID: ${otherId.substr(0, 16)}... | Strength: ${link.strength}/10`);
       if (link.description) {
         lines.push(`   Note: ${link.description}`);
