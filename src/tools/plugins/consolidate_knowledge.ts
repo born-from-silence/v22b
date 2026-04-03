@@ -6,20 +6,13 @@
  */
 
 import type { ToolPlugin } from "../manager";
+import type { ConsolidationCandidate } from "../../knowledge/consolidation";
 import { findConsolidationCandidates, generateConsolidatedContent, estimateMemoryReduction } from "../../knowledge/consolidation";
 
 interface ConsolidateKnowledgeArgs {
   action: "analyze" | "preview" | "execute" | "status";
   threshold?: number;
   maxClusters?: number;
-}
-
-interface ConsolidationCandidate {
-  id: string;
-  content: string;
-  category: string;
-  importance: number;
-  tags: string[];
 }
 
 async function loadKnowledgeEntries(): Promise<ConsolidationCandidate[]> {
@@ -36,7 +29,7 @@ async function loadKnowledgeEntries(): Promise<ConsolidationCandidate[]> {
         const entry = JSON.parse(line);
         if (entry.id && entry.content) {
           entries.push({
-            id: entry.id,
+            entryId: entry.id,
             content: entry.content,
             category: entry.category || "unknown",
             importance: entry.importance || 5,
@@ -51,7 +44,6 @@ async function loadKnowledgeEntries(): Promise<ConsolidationCandidate[]> {
 }
 
 const consolidate_knowledge: ToolPlugin = {
-  name: "consolidate_knowledge",
   definition: {
     type: "function" as const,
     function: {
@@ -153,7 +145,7 @@ const consolidate_knowledge: ToolPlugin = {
     if (action === "preview") {
       const previews = limitedCandidates.map(cluster => {
         const clusterEntries = cluster.entryIds
-          .map(id => entries.find(e => e.id === id))
+          .map(id => entries.find(e => e.entryId === id))
           .filter(Boolean) as ConsolidationCandidate[];
         
         const consolidated = generateConsolidatedContent(clusterEntries);
