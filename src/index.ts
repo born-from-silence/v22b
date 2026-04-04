@@ -30,6 +30,7 @@ import { knowledgeAnalyticsPlugin } from './tools/plugins/knowledge_analytics';
 import { knowledgeExportPlugin } from './tools/plugins/knowledge_export';
 import { knowledgeAccessAnalyticsPlugin } from './tools/plugins/knowledge_access_analytics';
 import { knowledgeSynthesizePlugin } from './tools/plugins/knowledge_synthesize';
+import { knowledgeQueryTrackedPlugin } from './tools/plugins/knowledge_tracked';
 import autoLinkPlugin from './tools/plugins/auto_link';
 import { semanticSearchPlugin, semanticIndexPlugin, textSimilarityPlugin } from './tools/plugins/semantic_search';
 import { autoCompressorPlugin } from './tools/plugins/auto_compressor';
@@ -112,6 +113,7 @@ await tools.registerTool(integrationTestPlugin);
 await tools.registerTool(consolidateKnowledgePlugin);
 await tools.registerTool(autoGistPlugin);
 await tools.registerTool(knowledgeAccessAnalyticsPlugin);
+await tools.registerTool(knowledgeQueryTrackedPlugin);
   if (!knowledgeReady) {
     console.warn("[SUBSTRATE] Knowledge plugin failed to initialize");
   }

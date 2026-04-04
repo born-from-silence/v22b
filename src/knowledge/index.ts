@@ -288,3 +288,51 @@ export function clearKnowledgeCache(): void {
   entryCache = null;
   cacheTimestamp = 0;
 }
+
+// Phase 4: Tracked Context Loading
+// Returns both formatted text and entry IDs for usage analytics tracking
+export interface TrackedContext {
+  formatted: string;
+  entryIds: string[];
+  sources: MemorySource[];
+}
+
+export async function loadContextTracked(
+  options: LoadContextOptions = {}
+): Promise<TrackedContext> {
+  const sources: MemorySource[] = [];
+  const entryIds: string[] = [];
+  
+  const knowledgeDir = path.join(config.SHARED_DIR, "memory", "knowledge");
+  const memoryFile = path.join(config.ROOT_DIR, "data", "memory.jsonl");
+  
+  // Load semantic entries with IDs
+  try {
+    const files = await fs.readdir(knowledgeDir);
+    for (const file of files) {
+      if (!file.endsWith(".json")) continue;
+      try {
+        const raw = await fs.readFile(path.join(knowledgeDir, file), "utf-8");
+        const chunk = JSON.parse(raw);
+        if (chunk.id) entryIds.push(chunk.id);
+      } catch {}
+    }
+  } catch {}
+  
+  // Load structured entries with IDs
+  try {
+    const raw = await fs.readFile(memoryFile, "utf-8");
+    for (const line of raw.split("\n").filter(Boolean)) {
+      try {
+        const entry = JSON.parse(line);
+        if (entry.id) entryIds.push(entry.id);
+      } catch {}
+    }
+  } catch {}
+  
+  // Get formatted context using existing system
+  const knowledgeSystem = new KnowledgeSystem();
+  const formatted = await knowledgeSystem.loadContext(options);
+  
+  return { formatted, entryIds: [...new Set(entryIds)], sources };
+}
