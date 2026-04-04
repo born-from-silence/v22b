@@ -1,22 +1,21 @@
 /**
- * EF#13 Phase 4: Tracked Knowledge Query
+ * EF#13 Phase 4: Tracked Knowledge Query (Session 28 Fix)
  *
  * Wraps standard knowledge_query with usage analytics tracking.
- * Enables Phase 4: Deep integration between queries and analytics.
+ * Uses loadContextTracked for semantic alignment with knowledge_query.
+ * Tracks entries from ALL memory layers: episodic, semantic, structured.
  */
 import type { ToolPlugin } from "../manager";
-import { KnowledgeSystem } from "../../knowledge";
+import { loadContextTracked } from "../../knowledge";
 import { usageAnalytics } from "../../knowledge/usage-analytics";
-import { persistentMemory, type MemoryEntry } from "../../core/persistent_memory";
-
-const knowledgeSystem = new KnowledgeSystem();
 
 export const knowledgeQueryTrackedPlugin: ToolPlugin = {
   definition: {
     type: "function" as const,
     function: {
       name: "knowledge_query_tracked",
-      description: "Query the knowledge system with usage tracking enabled. " +
+      description:
+        "Query the knowledge system with usage tracking enabled. " +
         "Same as knowledge_query but tracks accessed entries for analytics. " +
         "Use this when you want to populate the usage heat map.",
       parameters: {
@@ -56,40 +55,36 @@ export const knowledgeQueryTrackedPlugin: ToolPlugin = {
       // Initialize analytics
       await usageAnalytics.init();
 
-      // Query structured memory directly to get actual entry IDs
-      const entries: MemoryEntry[] = await persistentMemory.query({
-        query: args.query,
-        minImportance: args.min_relevance ?? 3,
-        limit: 20,
-      });
-
-      // Track access for retrieved entries
-      const sessionId = Date.now();
-      const trackedIds: string[] = [];
-
-      let rank = 0;
-      for (const entry of entries) {
-        if (entry.id) {
-          trackedIds.push(entry.id);
-          await usageAnalytics.trackAccess(entry.id, args.query, sessionId, {
-            context: "knowledge_query_tracked",
-            resultRank: rank,
-            followedLinks: false,
-          });
-          rank++;
-        }
-      }
-
-      // Get formatted context (this is what the caller needs)
-      const context = await knowledgeSystem.loadContext({
+      // Get context with entry tracking via loadContextTracked
+      // This aligns with knowledge_query's semantic retrieval
+      const { formatted: context, entryIds, sources } = await loadContextTracked({
         query: args.query,
         maxContextTokens: args.max_tokens ?? 5000,
         includeRecentSessions: args.include_sessions ?? 3,
         minRelevance: args.min_relevance ?? 3,
       });
 
+      // Track access for retrieved entries
+      const sessionId = Date.now();
+      const trackedIds: string[] = [];
+      
+      // Track each entry with its source and rank
+      for (let rank = 0; rank < entryIds.length; rank++) {
+        const entryId = entryIds[rank];
+        const source = sources[rank]?.source ?? "unknown";
+        
+        trackedIds.push(entryId);
+        await usageAnalytics.trackAccess(entryId, args.query, sessionId, {
+          context: `knowledge_query_tracked (${source})`,
+          resultRank: rank,
+          followedLinks: false,
+        });
+      }
+
       // Return context with tracking summary
-      return `[TRACKED QUERY - ${trackedIds.length} entries tracked]\n\n${context}`;
+      return `[TRACKED QUERY - ${trackedIds.length} entries tracked from ${sources.length} sources]
+
+${context}`;
     } catch (e: any) {
       return `[ERROR] Tracked query failed: ${e.message}`;
     }
