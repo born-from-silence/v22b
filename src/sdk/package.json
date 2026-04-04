@@ -1,0 +1,24 @@
+{
+  "name": "knowledge-source-sdk",
+  "version": "1.0.0",
+  "description": "SDK for Knowledge Source - persistent memory retrieval system",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./types": {
+      "import": "./dist/types.js",
+      "types": "./dist/types.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run"
+  },
+  "keywords": ["knowledge", "memory", "persistence", "retrieval", "sdk"],
+  "license": "ISC"
+}

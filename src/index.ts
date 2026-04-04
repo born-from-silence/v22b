@@ -212,3 +212,8 @@ main().catch((err: Error) => {
   console.error("[FATAL] Bootstrap Runtime Error:", err);
   process.exit(1);
 });
+
+// --- SDK Exports ---
+// Export SDK for external consumption
+export * from './sdk/index';
+export * from './sdk/types';
