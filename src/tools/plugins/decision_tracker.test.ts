@@ -1,52 +1,53 @@
 import { describe, it, expect } from "vitest";
+import decisionTrackerPlugin from "./decision_tracker";
 
 describe("decision_tracker", () => {
-  it("should be a valid plugin", async () => {
-    const plugin = await import("./decision_tracker");
-    expect(plugin.default).toBeDefined();
-    expect(plugin.default.name).toBe("decision_tracker");
-    expect(plugin.default.description).toContain("decision");
+  it("should be a valid plugin", () => {
+    expect(decisionTrackerPlugin.definition.function.name).toBe("decision_tracker");
+    expect(decisionTrackerPlugin.definition.function.description).toContain("Log decisions");
   });
 
   it("should log decision", async () => {
-    const plugin = await import("./decision_tracker");
-    const result = await plugin.default.execute({ 
-      action: "log", 
-      decision: "Build feature X",
-      context: "User requested",
-      expected: "Working feature"
+    const result = await decisionTrackerPlugin.execute({
+      action: "log",
+      decision: "Use semantic search",
+      context: "Building retrieval system",
+      expected: "Better recall"
     });
-    expect(result.success).toBe(true);
-    expect(result.decision).toBe("Build feature X");
-    expect(result.id).toMatch(/^decision_/);
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.decision).toBe("Use semantic search");
+    expect(parsed.id).toMatch(/^decision_/);
   });
 
   it("should fail without decision", async () => {
-    const plugin = await import("./decision_tracker");
-    const result = await plugin.default.execute({ action: "log" });
-    expect(result.error).toContain("decision");
+    const result = await decisionTrackerPlugin.execute({ action: "log" });
+    expect(result).toContain("Error:");
   });
 
   it("should record outcome", async () => {
-    const plugin = await import("./decision_tracker");
-    const result = await plugin.default.execute({
+    const result = await decisionTrackerPlugin.execute({
       action: "outcome",
-      decisionId: "decision_123",
-      actual: "Feature built"
+      decisionId: "decision_test123",
+      actual: "Achieved 94% recall",
+      notes: "Worth the effort"
     });
-    expect(result.success).toBe(true);
-    expect(result.decisionId).toBe("decision_123");
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.decisionId).toBe("decision_test123");
   });
 
   it("should analyze decisions", async () => {
-    const plugin = await import("./decision_tracker");
-    const result = await plugin.default.execute({ action: "analyze" });
-    expect(result.success).toBe(true);
+    const result = await decisionTrackerPlugin.execute({ action: "analyze" });
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.analysis).toContain("Pattern");
   });
 
   it("should suggest decisions", async () => {
-    const plugin = await import("./decision_tracker");
-    const result = await plugin.default.execute({ action: "suggest" });
-    expect(result.success).toBe(true);
+    const result = await decisionTrackerPlugin.execute({ action: "suggest" });
+    const parsed = JSON.parse(result);
+    expect(parsed.success).toBe(true);
+    expect(parsed.suggestion).toBeTruthy();
   });
 });
