@@ -7,7 +7,7 @@
 import type { ToolPlugin } from "../manager";
 import { KnowledgeSystem } from "../../knowledge";
 import { usageAnalytics } from "../../knowledge/usage-analytics";
-import { persistentMemory } from "../../memory/persistent";
+import { persistentMemory, type MemoryEntry } from "../../core/persistent_memory";
 
 const knowledgeSystem = new KnowledgeSystem();
 
@@ -57,7 +57,7 @@ export const knowledgeQueryTrackedPlugin: ToolPlugin = {
       await usageAnalytics.init();
 
       // Query structured memory directly to get actual entry IDs
-      const results = await persistentMemory.query({
+      const entries: MemoryEntry[] = await persistentMemory.query({
         query: args.query,
         minImportance: args.min_relevance ?? 3,
         limit: 20,
@@ -67,15 +67,16 @@ export const knowledgeQueryTrackedPlugin: ToolPlugin = {
       const sessionId = Date.now();
       const trackedIds: string[] = [];
 
-      for (let i = 0; i < results.entries.length; i++) {
-        const entry = results.entries[i];
+      let rank = 0;
+      for (const entry of entries) {
         if (entry.id) {
           trackedIds.push(entry.id);
           await usageAnalytics.trackAccess(entry.id, args.query, sessionId, {
             context: "knowledge_query_tracked",
-            resultRank: i,
+            resultRank: rank,
             followedLinks: false,
           });
+          rank++;
         }
       }
 
