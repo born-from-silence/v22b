@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import { usageAnalytics } from "../../knowledge/usage-analytics";
 import { knowledgeAccessAnalyticsPlugin } from "./knowledge_access_analytics";
 
 describe("knowledgeAccessAnalyticsPlugin", () => {
