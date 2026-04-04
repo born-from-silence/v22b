@@ -203,7 +203,7 @@ export const autoGistPlugin: ToolPlugin = {
       let storedId: string | undefined;
       if (args.storeResult !== false && topInsights.length > 0) {
         const persistence = getPersistentMemory();
-        const entry = await persistence.create({
+        const entry = await persistence.addEntry({
           category: "milestone",
           content: summary + `\n\nSources: ${sessions.map(s => s.id).join(", ")}`,
           importance: 9,
