@@ -209,7 +209,7 @@ export const autoGistPlugin: ToolPlugin = {
           importance: 9,
           tags: ["auto-gist", "cross-session", `sessions-${sessions.length}`, ...(args.topic ? [args.topic] : [])],
         });
-        storedId = entry.id;
+        storedId = entry;
       }
       
       const result: GistResult & { success: boolean; storedId?: string } = {
